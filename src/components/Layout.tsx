@@ -11,6 +11,7 @@ const nav = [
   { to: '/browse', label: 'Browse items' },
   { to: '/report/lost', label: 'I lost something' },
   { to: '/report/found', label: 'I found something' },
+  { to: '/tags', label: 'QR tags' },
   { to: '/how-it-works', label: 'How it works' },
 ];
 
@@ -99,6 +100,7 @@ export function Layout() {
               <li><Link className="hover:text-brand" to="/browse">Browse items</Link></li>
               <li><Link className="hover:text-brand" to="/report/lost">Report a lost item</Link></li>
               <li><Link className="hover:text-brand" to="/report/found">Report a found item</Link></li>
+              <li><Link className="hover:text-brand" to="/tags">Make a QR tag</Link></li>
               <li><Link className="hover:text-brand" to="/manage">Manage my post</Link></li>
             </ul>
           </div>

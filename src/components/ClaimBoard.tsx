@@ -8,7 +8,7 @@ const TEXT = 'text-[#e9eff8]';
 const DIM = 'text-[#8d9bb2]';
 
 function statusOf(r: PublicReport): { label: string; cls: string } {
-  if (r.status === 'returned') return { label: 'Returned', cls: 'text-[#5fd0e3]' };
+  if (r.status === 'returned') return { label: 'Returned', cls: 'text-[#5fd0e3] [&>span]:rounded [&>span]:border-2 [&>span]:border-[#5fd0e3] [&>span]:px-1' };
   if (r.status === 'claimed' || r.status === 'under_review' || r.status === 'handover_arranged') return { label: 'Claimed', cls: 'text-[#c3a5ff]' };
   return r.kind === 'found' ? { label: 'Found', cls: 'text-[#46d39a]' } : { label: 'Lost', cls: 'text-[#ff9f5a]' };
 }
@@ -67,7 +67,7 @@ export function ClaimBoard() {
               <span role="cell"><span className="sr-only">{r.ref_code}</span><Flaps text={r.ref_code} delay={i * 110} /></span>
               <span role="cell" className={`truncate font-mono text-[13px] sm:text-[14px] ${TEXT}`}>{r.title}</span>
               <span role="cell" className={`hidden truncate font-mono text-[13px] sm:block ${DIM}`}>{r.location ?? r.location_detail ?? 'On campus'}</span>
-              <span role="cell" className={`text-right font-mono text-[13px] font-semibold sm:text-[14px] ${s.cls}`}>{s.label}</span>
+              <span role="cell" className={`text-right font-mono text-[13px] font-semibold sm:text-[14px] ${s.cls}`}><span>{s.label}</span></span>
             </Link>
           );
         })}

@@ -6,7 +6,7 @@ import { config } from '../config';
 import {
   ApiError, type AdminApi, type AdminClaim, type AdminReportDetail, type AdminReportRow, type Api, type AuthApi,
   type AuditEntry, type BotProof, type Category, type DashboardStats, type EmailLogEntry, type Handover, type Location,
-  type PublicReport, type SettingRow,
+  type PublicReport, type SettingRow, type MatchItem, type TagPublic, type AdminTag,
 } from './types';
 
 let client: SupabaseClient | null = null;
@@ -184,6 +184,12 @@ const admin: AdminApi = {
   async listEmails() {
     return (check(await supabase().from('notifications').select('*').order('created_at', { ascending: false }).limit(100)) ?? []) as EmailLogEntry[];
   },
+  async listTags() {
+    return (check(await supabase().from('tags')
+      .select('id, code, label, owner_name, owner_email, is_active, scan_count, last_scanned_at, created_at')
+      .order('created_at', { ascending: false }).limit(300)) ?? []) as AdminTag[];
+  },
+  async setTagActive(id, active) { check(await supabase().from('tags').update({ is_active: active }).eq('id', id)); },
 };
 
 export const liveApi: Api = {
@@ -243,6 +249,22 @@ export const liveApi: Api = {
   async submitClaim(v, proof) { return call('submit-claim', { ...v, ...proof }); },
   async flagReport(ref, reason, details, proof) { await call('flag-report', { report_ref: ref, reason, details, ...proof }); },
   async manage(ref, token, action, data) { return call('manage-report', { ref, token, action, data }); },
+  async findMatches(q) {
+    const rows = check(await supabase().rpc('match_candidates', { p: { ...q, limit: 6 } })) as Record<string, unknown>[];
+    return (rows ?? []).map((r) => mapPublic(r) as unknown as MatchItem);
+  },
+  async getMatches(ref) {
+    const rows = check(await supabase().rpc('public_matches', { p_ref: ref })) as Record<string, unknown>[];
+    return (rows ?? []).map((r) => mapPublic(r) as unknown as MatchItem);
+  },
+  async getTag(code) {
+    const r = check(await supabase().from('public_tags').select('code, is_active, label, note').eq('code', code.toUpperCase()).maybeSingle());
+    return (r as TagPublic | null) ?? null;
+  },
+  async createTag(v, proof) { return call('tags', { action: 'create', ...v, ...proof }); },
+  async scanTag(v, proof) { await call('tags', { action: 'scan', ...v, location_id: v.location_id || null, ...proof }); },
+  async manageTag(code, token, action) { return call('tags', { action, code, token }); },
+  async updateTag(code, token, v) { return call('tags', { action: 'update', code, token, ...v }); },
   auth,
   admin,
 };

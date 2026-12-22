@@ -1,10 +1,10 @@
 import {
-  BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScrollText, Settings, Tags, Users, X,
-} from 'lucide-react';
+  BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScrollText, Settings, Tags, Users, X, Printer, QrCode } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Logo';
 import { ThemeToggle } from '@/lib/theme';
+import { PostersAdminPage, TagsAdminPage } from './TagsAdmin';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
@@ -109,6 +109,8 @@ const NAV: { to: string; label: string; Icon: typeof Inbox; adminOnly?: boolean 
   { to: '/admin/flagged', label: 'Flagged', Icon: Flag },
   { to: '/admin/expiring', label: 'Expiring', Icon: Clock },
   { to: '/admin/handovers', label: 'Handovers', Icon: Handshake },
+  { to: '/admin/tags', label: 'QR tags', Icon: QrCode },
+  { to: '/admin/posters', label: 'Posters', Icon: Printer },
   { to: '/admin/categories', label: 'Categories', Icon: Tags, adminOnly: true },
   { to: '/admin/locations', label: 'Locations', Icon: MapPin, adminOnly: true },
   { to: '/admin/staff', label: 'Team', Icon: Users, adminOnly: true },
@@ -156,6 +158,8 @@ function Shell() {
           <Route path="flagged" element={<FlaggedPage />} />
           <Route path="expiring" element={<ExpiringPage />} />
           <Route path="handovers" element={<HandoversPage />} />
+          <Route path="tags" element={<TagsAdminPage />} />
+          <Route path="posters" element={<PostersAdminPage />} />
           <Route path="emails" element={<EmailsPage />} />
           {me.role === 'admin' && <>
             <Route path="categories" element={<CategoriesPage />} />

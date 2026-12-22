@@ -1,16 +1,20 @@
 import { Calendar, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { PublicReport } from '@/lib/api';
+import type { CardItem } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { KindBadge, StatusBadge } from './ui/Badge';
 import { ItemImage } from './ItemImage';
+import { ReturnedStamp } from './ReturnedStamp';
 
-export function ListingCard({ item }: { item: PublicReport }) {
+export function ListingCard({ item }: { item: CardItem }) {
   return (
     <Link to={`/item/${item.ref_code}`}
       className="group flex overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-brand/60 sm:flex-col">
-      <ItemImage src={item.photos[0]} slug={item.category_slug} alt={item.title}
-        className="w-32 shrink-0 [&_span]:hidden sm:aspect-[4/3] sm:w-full sm:[&_span]:inline" />
+      <div className="relative w-32 shrink-0 sm:w-full">
+        <ItemImage src={item.photos[0]} slug={item.category_slug} alt={item.title}
+          className="h-full [&>span]:hidden sm:aspect-[4/3] sm:[&>span]:inline" />
+        {item.status === 'returned' && <ReturnedStamp size="sm" />}
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <KindBadge kind={item.kind} />

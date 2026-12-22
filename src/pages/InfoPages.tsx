@@ -1,7 +1,5 @@
 import { Mail, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { LinkButton } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/Misc';
 import { SITE_NOTICE } from '@/lib/config';
 import { settingString, usePublicConfig } from '@/lib/config-context';
@@ -35,44 +33,6 @@ export function About() {
         <h2>What it costs</h2>
         <p>Nothing. The hub is free for everyone, and nobody should ever ask you to pay to get an item back.</p>
       </section>
-    </Page>
-  );
-}
-
-export function HowItWorks() {
-  return (
-    <Page title="How it works" intro="No account and no password. Here is what happens from the moment you post.">
-      <section>
-        <h2>If you lost something</h2>
-        <ul>
-          <li>Search the found items first. Someone may already have handed it in.</li>
-          <li>If it isn’t there, <Link to="/report/lost" className="font-semibold text-brand">post a lost item</Link>. Describe it, say where you lost it, and add private identifying marks.</li>
-          <li>A moderator approves your post, then anyone can see it and tap “I found this”.</li>
-          <li>When a finder responds, we check it and put you in touch.</li>
-        </ul>
-      </section>
-      <section>
-        <h2>If you found something</h2>
-        <ul>
-          <li><Link to="/report/found" className="font-semibold text-brand">Post the found item</Link> with a general description and a photo.</li>
-          <li>Add one hidden detail only the owner would know. It is never shown publicly.</li>
-          <li>When someone claims it, a moderator compares their answer with your hidden detail.</li>
-          <li>If it matches, we put you in touch. Hand it over in a public place after seeing their student or staff ID.</li>
-          <li>Found an ID card or bank card? We never show these publicly. Hand it to the team and the owner collects it from us.</li>
-        </ul>
-      </section>
-      <section>
-        <h2>Your private link</h2>
-        <p>After you post, you get a reference code (like LF-4821) and a private link. Use the link to edit, close or renew your post. If you gave an email, we send the link there too. Keep it safe, because anyone with the link can change your post.</p>
-      </section>
-      <section>
-        <h2>How long posts stay up</h2>
-        <p>Posts close after 60 days. You can renew from your private link. Once an item is returned, the post shows “Returned” and leaves the search results.</p>
-      </section>
-      <div className="flex flex-wrap gap-3 pt-2">
-        <LinkButton to="/report/lost" variant="lost">I lost something</LinkButton>
-        <LinkButton to="/report/found" variant="found">I found something</LinkButton>
-      </div>
     </Page>
   );
 }

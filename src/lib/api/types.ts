@@ -19,6 +19,27 @@ export interface PublicReport {
   photos: string[];
 }
 
+/** What a listing card needs. Match results carry these fields too. */
+export type CardItem = Pick<PublicReport, 'id' | 'ref_code' | 'kind' | 'status' | 'title' | 'category_slug' | 'location' | 'location_detail' | 'occurred_on' | 'photos'>;
+
+export interface MatchQuery {
+  kind: Kind; category_id?: number | null; location_id?: number | null; colour?: string; brand?: string;
+  occurred_on?: string; text?: string; exclude_ref?: string;
+}
+export type MatchItem = CardItem & { category: string; score: number };
+
+export interface TagPublic { code: string; is_active: boolean; label: string | null; note: string | null }
+export interface TagCreateValues { label: string; note: string; owner_name: string; owner_email: string; consent: boolean; website: string }
+export interface TagScanValues {
+  code: string; location_id: number | ''; location_detail: string; message: string; finder_name: string; finder_contact: string; website: string;
+}
+export interface TagView {
+  code: string; label: string; note: string | null; is_active: boolean; owner_name: string | null;
+  scan_count: number; last_scanned_at: string | null; created_at: string;
+  scans: { created_at: string; place: string | null; message: string | null; finder_name: string | null; finder_contact: string | null }[];
+}
+export interface AdminTag { id: string; code: string; label: string; owner_name: string | null; owner_email: string | null; is_active: boolean; scan_count: number; last_scanned_at: string | null; created_at: string }
+
 export interface ListFilters {
   kind?: Kind; category_id?: number; location_id?: number; q?: string;
   status?: 'active' | 'returned' | 'all'; from?: string; page?: number; pageSize?: number;
@@ -29,7 +50,7 @@ export interface ReportFormValues {
   location_id: number | ''; location_detail: string; occurred_on: string; occurred_time: OccurredTime;
   private_details: string; hidden_detail: string;
   contact_name: string; contact_email: string; contact_phone: string; preferred_contact: ContactMethod;
-  consent: boolean; website: string;
+  notify_matches: boolean; consent: boolean; website: string;
 }
 
 export interface BotProof { turnstileToken: string; deviceId: string; website?: string }
@@ -128,6 +149,8 @@ export interface AdminApi {
   updateStaff(v: { user_id: string; role?: 'admin' | 'moderator'; is_active?: boolean; can_record_handover?: boolean; notify_new_reports?: boolean }): Promise<void>;
   listAudit(page: number): Promise<AuditEntry[]>;
   listEmails(): Promise<EmailLogEntry[]>;
+  listTags(): Promise<AdminTag[]>;
+  setTagActive(id: string, active: boolean): Promise<void>;
 }
 
 export interface AuthApi {
@@ -149,6 +172,13 @@ export interface Api {
   submitClaim(v: ClaimFormValues, proof: BotProof): Promise<{ refCode: string }>;
   flagReport(ref: string, reason: FlagReason, details: string, proof: BotProof): Promise<void>;
   manage(ref: string, token: string, action: 'view' | 'update' | 'close' | 'renew', data?: Record<string, unknown>): Promise<ManageView>;
+  findMatches(q: MatchQuery): Promise<MatchItem[]>;
+  getMatches(ref: string): Promise<MatchItem[]>;
+  getTag(code: string): Promise<TagPublic | null>;
+  createTag(v: TagCreateValues, proof: BotProof): Promise<{ code: string; manageUrl: string | null }>;
+  scanTag(v: TagScanValues, proof: BotProof): Promise<void>;
+  manageTag(code: string, token: string, action: 'view' | 'delete'): Promise<TagView | { deleted: true }>;
+  updateTag(code: string, token: string, v: { label: string; note: string; is_active: boolean }): Promise<TagView>;
   auth: AuthApi;
   admin: AdminApi;
 }

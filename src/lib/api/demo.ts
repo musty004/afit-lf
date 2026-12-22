@@ -3,13 +3,16 @@
 // Data is saved in this browser only. Staff sign-in: any email, password "demo".
 import { illustrationFor } from '@/lib/illustration';
 import {
-  ACTIVE_STATUSES, CLAIMABLE_STATUSES, EDITABLE_STATUSES, FINAL_STATUSES, addDays, canRenew, statusAfterClaim,
-  statusAfterEdit, statusAfterRenew, type LfStatus,
+  ACTIVE_STATUSES, CLAIMABLE_STATUSES, EDITABLE_STATUSES, FINAL_STATUSES, MATCH_ALERT_SCORE, MATCH_SHOW_SCORE, addDays,
+  canRenew, matchScore, matchWords, statusAfterClaim, statusAfterEdit, statusAfterRenew, type LfStatus, type MatchFields,
 } from '@shared/logic.ts';
-import { claimInputSchema, fieldErrors, reportInputSchema } from '@shared/schemas.ts';
+import {
+  claimInputSchema, fieldErrors, reportInputSchema, tagCreateSchema, tagManageSchema, tagScanSchema,
+} from '@shared/schemas.ts';
 import {
   ApiError, type AdminClaim, type AdminReportDetail, type AdminReportRow, type Api, type AuditEntry, type Category,
-  type DashboardStats, type Handover, type Location, type ManageView, type PublicReport, type SettingRow, type StaffMember,
+  type DashboardStats, type EmailLogEntry, type Handover, type Location, type ManageView, type MatchItem, type MatchQuery,
+  type PublicReport, type SettingRow, type StaffMember, type TagView,
 } from './types';
 
 interface DemoReport {
@@ -17,16 +20,20 @@ interface DemoReport {
   description: string; colour: string | null; brand: string | null; location_id: number | null; location_detail: string | null;
   occurred_on: string; occurred_time: string; approved_at: string | null; expires_at: string | null; returned_at: string | null;
   created_at: string; rejection_reason: string | null; status_before_hidden: LfStatus | null; token: string;
-  private: ManageView['private']; photos: string[];
+  private: ManageView['private']; photos: string[]; notify_matches?: boolean;
+}
+interface DemoTag {
+  id: string; code: string; label: string; note: string | null; owner_name: string; owner_email: string; token: string;
+  is_active: boolean; scan_count: number; last_scanned_at: string | null; created_at: string; scans: TagView['scans'];
 }
 interface DemoFlag { id: string; report_id: string; reason: string; details: string | null; device: string; created_at: string; resolved_at: string | null }
 interface Store {
   categories: Category[]; locations: Location[]; settings: SettingRow[]; reports: DemoReport[];
   claims: AdminClaim[]; flags: DemoFlag[]; handovers: Handover[]; audit: AuditEntry[]; staff: StaffMember[];
-  signedIn: string | null; seq: number;
+  signedIn: string | null; seq: number; tags: DemoTag[]; emails: EmailLogEntry[];
 }
 
-const KEY = 'lfhub-demo-v2';
+const KEY = 'lfhub-demo-v3';
 const listeners = new Set<() => void>();
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const uid = () => crypto.randomUUID();
@@ -77,6 +84,7 @@ function seed(): Store {
     mk(3307, 'lost', 'approved', 'Blue backpack with notes', 6, 2, 'Blue backpack with my thermodynamics notes and a grey water bottle inside.', 'Blue', 2),
     mk(5190, 'found', 'claimed', 'Casio scientific calculator', 9, 3, 'Casio fx-991 calculator left in the engineering drawing studio.', 'Grey', 3, { brand: 'Casio', private: { contact_name: 'Sample finder', contact_email: 'finder2@example.com', contact_phone: null, preferred_contact: 'email', private_details: null, hidden_detail: 'Initials scratched on the back cover' } }),
     mk(6402, 'lost', 'approved', 'Silver wristwatch', 12, 11, 'Silver watch with a black face, lost during evening football.', 'Silver', 4),
+    mk(3615, 'found', 'approved', 'Silver watch, black face', 12, 11, 'Found a silver wristwatch with a black face beside the football pitch.', 'Silver', 3, { private: { contact_name: 'Sample finder', contact_email: 'finder3@example.com', contact_phone: null, preferred_contact: 'email', private_details: null, hidden_detail: 'Scratch across the glass at 3 o\'clock' } }),
     mk(7718, 'found', 'approved', 'Student ID card', 3, 8, 'Student ID card found at the cafeteria. Owner can collect it from the team.', null, 2),
     mk(2245, 'found', 'returned', 'Set of keys with red tag', 7, 6, 'Three keys on a ring with a red plastic tag.', 'Red', 9),
     mk(8836, 'lost', 'pending', 'HP laptop charger', 10, 1, 'HP laptop charger, blue tip, lost on the second floor reading area.', 'Black', 0),
@@ -92,7 +100,12 @@ function seed(): Store {
     user_id: 'demo-admin', full_name: 'Demo Administrator', email: 'admin@example.com', role: 'admin',
     can_record_handover: true, notify_new_reports: true, is_active: true, created_at: iso(daysAgo(30)),
   }];
-  return { categories, locations, settings, reports, claims, flags: [], handovers: [], audit: [], staff, signedIn: null, seq: 100 };
+  const tags: DemoTag[] = [{
+    id: uid(), code: 'TG-K7M3QX', label: 'Casio calculator', note: 'Please drop it at the library front desk. Thank you!',
+    owner_name: 'Sample owner', owner_email: 'owner@example.com', token: 'demo-tag-token-'.padEnd(43, 'x'),
+    is_active: true, scan_count: 0, last_scanned_at: null, created_at: iso(daysAgo(5)), scans: [],
+  }];
+  return { categories, locations, settings, reports, claims, flags: [], handovers: [], audit: [], staff, signedIn: null, seq: 100, tags, emails: [] };
 }
 
 function load(): Store {
@@ -140,6 +153,35 @@ function manageView(r: DemoReport): ManageView {
     private: r.private, photos: r.photos, claimCount: store.claims.filter((c) => c.report_id === r.id).length,
     can: { edit: EDITABLE_STATUSES.includes(r.status), close: !FINAL_STATUSES.includes(r.status), renew: canRenew(r.status, r.expires_at) },
   };
+}
+// In demo mode emails are not sent; they are listed in the dashboard's email log instead.
+function demoEmail(recipient: string, template: string, subject: string) {
+  store.emails ??= [];
+  store.emails.unshift({ id: store.emails.length + 1, recipient, template, subject, status: 'skipped', error: 'Demo mode: not sent', created_at: iso(new Date()) });
+}
+function matchFields(r: { category_id?: number | null; location_id?: number | null; colour?: string | null; brand?: string | null; occurred_on?: string | null; title?: string; description?: string }, text?: string): MatchFields {
+  return {
+    category_id: r.category_id ?? null, location_id: r.location_id ?? null, colour: r.colour ?? null, brand: r.brand ?? null,
+    occurred_on: r.occurred_on ?? null, words: matchWords([text ?? `${r.title ?? ''} ${r.description ?? ''}`, r.colour, r.brand].filter(Boolean).join(' ')),
+  };
+}
+function demoMatches(q: MatchQuery, min = MATCH_SHOW_SCORE, limit = 6): MatchItem[] {
+  const qf = matchFields(q, q.text);
+  return store.reports
+    .filter((r) => isPublic(r) && r.kind !== q.kind && ['approved', 'claimed', 'under_review'].includes(r.status) && r.ref_code !== q.exclude_ref)
+    .map((r) => ({ r, score: matchScore(q.kind, qf, matchFields(r)) }))
+    .filter((x) => x.score >= min)
+    .sort((a, b) => b.score - a.score || b.r.occurred_on.localeCompare(a.r.occurred_on))
+    .slice(0, limit)
+    .map(({ r, score }) => ({ ...toPublic(r), score }));
+}
+function findTag(code: string): DemoTag | undefined {
+  store.tags ??= [];
+  return store.tags.find((t) => t.code === code.toUpperCase());
+}
+function tagView(t: DemoTag): TagView {
+  const { id: _id, token: _t, owner_email: _e, ...rest } = t;
+  return rest;
 }
 function nextRef(prefix: string) { store.seq += 1; return `${prefix}-${String(1000 + ((store.seq * 7919) % 9000)).padStart(4, '0')}`; }
 function audit(action: string, entity: string, entityId: string | null, details: Record<string, unknown> = {}) {
@@ -202,7 +244,7 @@ export const demoApi: Api = {
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
     const d = parsed.data;
     const ref = nextRef('LF');
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b % 64]).join('').slice(0, 43);
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(43)), (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b % 64]).join('');
     store.reports.unshift({
       id: uid(), ref_code: ref, kind: d.kind, status: 'pending', title: d.title, category_id: d.category_id,
       description: d.description, colour: d.colour ?? null, brand: d.brand ?? null, location_id: d.location_id ?? null,
@@ -210,8 +252,9 @@ export const demoApi: Api = {
       approved_at: null, expires_at: null, returned_at: null, created_at: iso(new Date()), rejection_reason: null,
       status_before_hidden: null, token,
       private: { contact_name: d.contact_name, contact_email: d.contact_email ?? null, contact_phone: d.contact_phone ?? null, preferred_contact: d.preferred_contact, private_details: d.private_details ?? null, hidden_detail: d.kind === 'found' ? d.hidden_detail ?? null : null },
-      photos: await Promise.all(photos.map(blobToDataUrl)),
+      photos: await Promise.all(photos.map(blobToDataUrl)), notify_matches: d.notify_matches,
     });
+    if (d.contact_email) demoEmail(d.contact_email, 'report_received', `We received your ${d.kind} item report (${ref})`);
     save();
     return { refCode: ref, manageUrl: `${location.origin}/manage/${ref}#t=${token}`, photoErrors: 0 };
   },
@@ -246,6 +289,65 @@ export const demoApi: Api = {
       r.status_before_hidden = r.status; r.status = 'hidden';
     }
     save();
+  },
+  async findMatches(q) { await wait(120); return demoMatches(q); },
+  async getMatches(ref) {
+    await wait(120);
+    const r = store.reports.find((x) => x.ref_code === ref.toUpperCase());
+    if (!r || !isPublic(r)) return [];
+    return demoMatches({ kind: r.kind, category_id: r.category_id, location_id: r.location_id, colour: r.colour ?? undefined, brand: r.brand ?? undefined, occurred_on: r.occurred_on, text: `${r.title} ${r.description}`, exclude_ref: r.ref_code }, MATCH_SHOW_SCORE, 4);
+  },
+  async getTag(code) {
+    await wait(100);
+    const t = findTag(code);
+    return t ? { code: t.code, is_active: t.is_active, label: t.is_active ? t.label : null, note: t.is_active ? t.note : null } : null;
+  },
+  async createTag(v, proof) {
+    await wait(500);
+    const parsed = tagCreateSchema.safeParse({ action: 'create', ...v, ...proof });
+    if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    let code = '';
+    do { code = 'TG-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % alphabet.length]).join(''); } while (findTag(code));
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(43)), (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b % 64]).join('');
+    const d = parsed.data;
+    store.tags.unshift({ id: uid(), code, label: d.label, note: d.note ?? null, owner_name: d.owner_name, owner_email: d.owner_email, token, is_active: true, scan_count: 0, last_scanned_at: null, created_at: iso(new Date()), scans: [] });
+    demoEmail(d.owner_email, 'tag_created', `Your QR tag for ${d.label} (${code})`);
+    save();
+    return { code, manageUrl: `${location.origin}/tag/${code}#t=${token}` };
+  },
+  async scanTag(v, proof) {
+    await wait(500);
+    const parsed = tagScanSchema.safeParse({ action: 'scan', ...v, location_id: v.location_id || null, ...proof });
+    if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    const t = findTag(parsed.data.code);
+    if (!t || !t.is_active) throw new ApiError('This tag is switched off or does not exist. You can still post the item as found.', 404);
+    const d = parsed.data;
+    t.scans.unshift({
+      created_at: iso(new Date()), place: [loc(d.location_id ?? null)?.name, d.location_detail].filter(Boolean).join(', ') || null,
+      message: d.message, finder_name: d.finder_name ?? null, finder_contact: d.finder_contact ?? null,
+    });
+    t.scan_count += 1; t.last_scanned_at = iso(new Date());
+    demoEmail(t.owner_email, 'tag_scanned', `Someone found your ${t.label}`);
+    save();
+  },
+  async manageTag(code, token, action) {
+    await wait(200);
+    const parsed = tagManageSchema.safeParse({ action, code, token });
+    const t = findTag(code);
+    if (!parsed.success || !t || t.token !== token) throw new ApiError('This private link is not valid. Check that you copied all of it.', 404);
+    if (action === 'delete') { store.tags = store.tags.filter((x) => x.id !== t.id); save(); return { deleted: true as const }; }
+    return tagView(t);
+  },
+  async updateTag(code, token, v) {
+    await wait(300);
+    const parsed = tagManageSchema.safeParse({ action: 'update', code, token, ...v });
+    const t = findTag(code);
+    if (!t || t.token !== token) throw new ApiError('This private link is not valid. Check that you copied all of it.', 404);
+    if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    if (parsed.data.action === 'update') { t.label = parsed.data.label; t.note = parsed.data.note ?? null; t.is_active = parsed.data.is_active; }
+    save();
+    return tagView(t);
   },
   async manage(ref, token, action, data) {
     await wait(300);
@@ -359,7 +461,17 @@ export const demoApi: Api = {
       const m = requireMe(); await wait(250);
       const now = iso(new Date());
       switch (a.action) {
-        case 'approve_report': { const r = find(a.reportId); r.status = 'approved'; r.approved_at ??= now; r.expires_at = iso(addDays(new Date(), Number(setting('expiry_days') ?? 60))); r.rejection_reason = null; break; }
+        case 'approve_report': {
+          const r = find(a.reportId); r.status = 'approved'; r.approved_at ??= now; r.expires_at = iso(addDays(new Date(), Number(setting('expiry_days') ?? 60))); r.rejection_reason = null;
+          if (r.private.contact_email) demoEmail(r.private.contact_email, 'report_approved', `Your post is live: ${r.title} (${r.ref_code})`);
+          if (r.kind === 'found') {
+            // Match alerts: owners of similar lost posts would be emailed.
+            for (const lost of store.reports.filter((x) => x.kind === 'lost' && x.status === 'approved' && x.notify_matches !== false && x.private.contact_email)) {
+              if (matchScore('found', matchFields(r), matchFields(lost)) >= MATCH_ALERT_SCORE) demoEmail(lost.private.contact_email!, 'match_alert', `A found item may be yours: ${r.title}`);
+            }
+          }
+          break;
+        }
         case 'reject_report': { const r = find(a.reportId); r.status = 'rejected'; r.rejection_reason = a.reason; break; }
         case 'hide_report': { const r = find(a.reportId); if (r.status !== 'hidden') { r.status_before_hidden = r.status; r.status = 'hidden'; } break; }
         case 'restore_report': { const r = find(a.reportId); r.status = r.status_before_hidden ?? (r.approved_at ? 'approved' : 'pending'); r.status_before_hidden = null; store.flags.filter((f) => f.report_id === r.id).forEach((f) => { f.resolved_at = now; }); break; }
@@ -422,6 +534,15 @@ export const demoApi: Api = {
       audit('update_staff', 'admins', v.user_id); save();
     },
     async listAudit(page) { requireMe(true); return store.audit.slice(page * 50, page * 50 + 50); },
-    async listEmails() { requireMe(); return []; },
+    async listEmails() { requireMe(); return store.emails ?? []; },
+    async listTags() {
+      requireMe();
+      return (store.tags ?? []).map((t) => ({ id: t.id, code: t.code, label: t.label, owner_name: t.owner_name, owner_email: t.owner_email, is_active: t.is_active, scan_count: t.scan_count, last_scanned_at: t.last_scanned_at, created_at: t.created_at }));
+    },
+    async setTagActive(id, active) {
+      if (requireMe().role !== 'admin') throw new ApiError('Only the main administrator can switch tags off', 403);
+      const t = (store.tags ?? []).find((x) => x.id === id);
+      if (t) { t.is_active = active; audit(active ? 'tag_on' : 'tag_off', 'tags', id, { code: t.code }); save(); }
+    },
   },
 };

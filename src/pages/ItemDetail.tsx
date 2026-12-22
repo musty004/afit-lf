@@ -1,8 +1,11 @@
-import { ArrowLeft, Flag, HandHeart, Info, MessageCircle, PackageSearch } from 'lucide-react';
+import { ArrowLeft, Flag, HandHeart, ImageDown, Info, MessageCircle, PackageSearch, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CLAIMABLE_STATUSES, FLAG_REASONS, FLAG_REASON_LABELS, OCCURRED_TIME_LABELS, whatsappShareText, type FlagReason } from '@shared/logic.ts';
+import { ImageCard } from '@/components/ImageCard';
 import { ItemImage } from '@/components/ItemImage';
+import { MatchList } from '@/components/MatchList';
+import { ReturnedStamp } from '@/components/ReturnedStamp';
 import { CopyButton } from '@/components/CopyButton';
 import { Turnstile } from '@/components/Turnstile';
 import { Alert } from '@/components/ui/Alert';
@@ -13,7 +16,9 @@ import { Dl, EmptyState } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { PageLoader } from '@/components/ui/Spinner';
 import { api, type PublicReport } from '@/lib/api';
+import { drawShareCard } from '@/lib/cards';
 import { deviceId } from '@/lib/device';
+import { illustrationFor } from '@/lib/illustration';
 import { formatDate, timeAgo } from '@/lib/format';
 import { useAsync, useDocumentTitle } from '@/lib/hooks';
 
@@ -23,6 +28,8 @@ export function ItemDetail() {
   useDocumentTitle(item?.title ?? 'Item');
   const [photo, setPhoto] = useState(0);
   const [flagOpen, setFlagOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  const matches = useAsync(() => api.getMatches(ref), [ref]);
 
   if (loading) return <PageLoader />;
   if (error) return <div className="mx-auto max-w-3xl px-4 pt-10"><Alert tone="error">{error}</Alert></div>;
@@ -45,8 +52,11 @@ export function ItemDetail() {
       <Link to="/browse" className="mb-4 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand"><ArrowLeft className="h-4 w-4" />Back to all items</Link>
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <ItemImage src={item.photos[photo]} slug={item.category_slug} alt={`Photo of ${item.title}`} eager
-            className="aspect-[4/3] rounded-2xl border border-line" />
+          <div className="relative">
+            <ItemImage src={item.photos[photo]} slug={item.category_slug} alt={`Photo of ${item.title}`} eager
+              className="aspect-[4/3] rounded-2xl border border-line" />
+            {item.status === 'returned' && <ReturnedStamp size="lg" />}
+          </div>
           {item.photos.length > 1 && (
             <div className="mt-3 flex gap-2">
               {item.photos.map((p, i) => (
@@ -86,6 +96,9 @@ export function ItemDetail() {
               <a href={share} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#1f8f4e] px-3 text-sm font-semibold text-white hover:bg-[#177540]">
                 <MessageCircle className="h-4 w-4" />Share on WhatsApp
               </a>
+              <button onClick={() => setCardOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-raised">
+                <ImageDown className="h-4 w-4" />Status card
+              </button>
               <CopyButton text={url} label="Copy link" />
               <button onClick={() => setFlagOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-danger">
                 <Flag className="h-4 w-4" />Report this post
@@ -99,7 +112,29 @@ export function ItemDetail() {
           </div>
         </div>
       </div>
+      {matches.data && matches.data.length > 0 && claimable && (
+        <section aria-labelledby="matches-heading" className="mt-12">
+          <h2 id="matches-heading" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight">
+            <Sparkles className="h-5 w-5 text-brand" aria-hidden="true" />
+            {item.kind === 'found' ? 'People who may have lost this' : 'Found items that may be this one'}
+          </h2>
+          <p className="mb-4 mt-1 text-[15px] text-muted">Matched by category, place, date, colour and description.</p>
+          <MatchList items={matches.data} />
+        </section>
+      )}
       <FlagModal open={flagOpen} onClose={() => setFlagOpen(false)} item={item} />
+      <Modal open={cardOpen} onClose={() => setCardOpen(false)} title="Share a status card">
+        <p className="mb-3 text-[15px] text-ink-soft">Post it on your WhatsApp status or in class groups. The code on the card opens this page.</p>
+        {cardOpen && (
+          <ImageCard className="mx-auto max-w-[300px]" filename={`${item.ref_code}-${item.kind}.png`} alt={`Status card for ${item.title}`}
+            shareText={whatsappShareText(item.kind, item.title, item.location, url)}
+            make={() => drawShareCard({
+              kind: item.kind, status: item.status, refCode: item.ref_code, title: item.title,
+              place: [item.location, item.location_detail].filter(Boolean).join(', ') || null,
+              date: item.occurred_on, image: item.photos[0] ?? illustrationFor(item.category_slug),
+            })} />
+        )}
+      </Modal>
     </div>
   );
 }

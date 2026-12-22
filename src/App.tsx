@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { PosterPage, TagManagePage, TagScanPage, TagsPage } from './pages/Tags';
 import { Layout } from './components/Layout';
 import { PageLoader } from './components/ui/Spinner';
 import { ConfigProvider } from './lib/config-context';
@@ -9,7 +10,8 @@ import { ItemDetail } from './pages/ItemDetail';
 import { ReportForm } from './pages/ReportForm';
 import { ClaimPage } from './pages/Claim';
 import { ManagePage } from './pages/Manage';
-import { About, Contact, HowItWorks, Safety, Terms } from './pages/InfoPages';
+import { About, Contact, Safety, Terms } from './pages/InfoPages';
+import { HowItWorks } from './pages/HowItWorks';
 import { NotFound } from './pages/NotFound';
 
 // The staff area is loaded only when someone opens it, to keep the public site light on mobile data.
@@ -29,6 +31,10 @@ export function App() {
           <Route path="claim/:ref" element={<ClaimPage />} />
           <Route path="manage" element={<ManagePage />} />
           <Route path="manage/:ref" element={<ManagePage />} />
+          <Route path="tags" element={<TagsPage />} />
+          <Route path="t/:code" element={<TagScanPage />} />
+          <Route path="tag/:code" element={<TagManagePage />} />
+          <Route path="poster" element={<PosterPage />} />
           <Route path="about" element={<About />} />
           <Route path="how-it-works" element={<HowItWorks />} />
           <Route path="safety" element={<Safety />} />

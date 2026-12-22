@@ -183,3 +183,28 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* The returned stamp lands once */
+.stamp-in { animation: stamp 420ms cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes stamp {
+  0% { transform: rotate(-12deg) scale(1.6); opacity: 0; }
+  100% { transform: rotate(-12deg) scale(1); opacity: 1; }
+}
+
+/* Printing stickers and posters: only the print sheet is printed */
+@media print {
+  @page { margin: 10mm; }
+  body * { visibility: hidden !important; }
+  .print-sheet, .print-sheet * { visibility: visible !important; }
+  .print-sheet { position: absolute; inset: 0; display: block !important; background: #fff; }
+  html, body { background: #fff !important; }
+}
+.print-sheet { display: none; }
+
+/* Long-form guide text */
+.guide ol { list-style: decimal; padding-left: 1.3rem; }
+.guide ul { list-style: disc; padding-left: 1.3rem; }
+.guide li { margin: 0.45rem 0; padding-left: 0.2rem; }
+.guide li::marker { color: var(--brand); font-weight: 700; }
+.guide p + p, .guide p + ul, .guide ul + p { margin-top: 0.85rem; }
+.guide strong { color: var(--ink); }

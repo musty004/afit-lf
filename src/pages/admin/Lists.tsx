@@ -36,7 +36,7 @@ export function HandoversPage() {
     <>
       <AdminHeader title="Handovers" intro="Every item returned through the hub, with who checked the ID." />
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : !data?.length ? <EmptyState title="No handovers recorded yet" /> : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
               <tr><th className="p-3">When</th><th className="p-3">Item</th><th className="p-3">Handed to</th><th className="p-3">ID checked</th><th className="p-3">Where</th><th className="p-3">Recorded by</th></tr>

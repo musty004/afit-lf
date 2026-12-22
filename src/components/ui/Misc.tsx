@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-white ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-line bg-surface ${className}`}>{children}</div>;
 }
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-white px-6 py-12 text-center">
+    <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
       {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">{icon}</div>}
       <p className="text-lg font-semibold">{title}</p>
       {children && <div className="mx-auto mt-1.5 max-w-md text-[15px] text-muted">{children}</div>}
@@ -27,9 +27,9 @@ export function PageHeader({ title, intro, children }: { title: string; intro?: 
 
 export function Section({ title, step, children, description }: { title: string; step?: number; children: ReactNode; description?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <div className="mb-4 flex items-start gap-3">
-        {step && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{step}</span>}
+        {step && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-on-solid">{step}</span>}
         <div>
           <h2 className="text-lg font-bold leading-7">{title}</h2>
           {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}

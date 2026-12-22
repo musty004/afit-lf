@@ -5,10 +5,12 @@ import { PageLoader } from '@/components/ui/Spinner';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useAsync } from '@/lib/hooks';
+import { useThemeColors } from '@/lib/theme';
 import { AdminHeader, useStaff } from './AdminApp';
 import { StatCard } from './shared';
 
 export function Overview() {
+  const c = useThemeColors(['line', 'brand', 'found', 'muted', 'surface', 'ink']);
   const me = useStaff();
   const { data: s, loading, error } = useAsync(() => api.admin.stats(), []);
   if (loading) return <PageLoader />;
@@ -34,13 +36,13 @@ export function Overview() {
           <div className="h-64" role="img" aria-label="Bar chart of items reported and returned each week">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weekly} margin={{ left: -20, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e9f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12 }} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={c.line} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: c.muted }} tickLine={false} stroke={c.line} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: c.muted }} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: c.line, opacity: 0.4 }} contentStyle={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 8, color: c.ink }} />
                 <Legend wrapperStyle={{ fontSize: 13 }} />
-                <Bar dataKey="reported" name="Reported" fill="#1d4f91" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="returned" name="Returned" fill="#14653a" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="reported" name="Reported" fill={c.brand} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="returned" name="Returned" fill={c.found} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

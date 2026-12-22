@@ -11,7 +11,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
     setDone(true); setTimeout(() => setDone(false), 2000);
   }
   return (
-    <button type="button" onClick={copy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-semibold hover:bg-paper">
+    <button type="button" onClick={copy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:bg-paper">
       {done ? <Check className="h-4 w-4 text-found" /> : <Copy className="h-4 w-4" />}{done ? 'Copied' : label}
     </button>
   );

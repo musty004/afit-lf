@@ -1,6 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
-const control = 'block w-full rounded-lg border bg-white px-3.5 py-2.5 text-[16px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-paper';
+const control = 'block w-full rounded-lg border bg-surface px-3.5 py-2.5 text-[16px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-paper';
 
 interface Wrap { label: string; hint?: ReactNode; error?: string; optional?: boolean; children: (p: { id: string; describedBy?: string; invalid: boolean }) => ReactNode; className?: string }
 

@@ -7,7 +7,7 @@ import { formatDate, timeAgo } from '@/lib/format';
 export function ReportTable({ rows, empty, extra }: { rows: AdminReportRow[]; empty: string; extra?: (r: AdminReportRow) => React.ReactNode }) {
   if (!rows.length) return <EmptyState title={empty} />;
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white">
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
       <ul className="divide-y divide-line">
         {rows.map((r) => (
           <li key={r.id}>
@@ -31,14 +31,14 @@ export function ReportTable({ rows, empty, extra }: { rows: AdminReportRow[]; em
 }
 
 export function StatCard({ label, value, tone = 'neutral', to }: { label: string; value: number | string; tone?: 'neutral' | 'warn' | 'good'; to?: string }) {
-  const color = tone === 'warn' ? 'text-[#a15c00]' : tone === 'good' ? 'text-found' : 'text-ink';
+  const color = tone === 'warn' ? 'text-pending' : tone === 'good' ? 'text-found' : 'text-ink';
   const inner = (
     <>
       <p className="text-sm font-semibold text-muted">{label}</p>
       <p className={`mt-1 text-3xl font-extrabold tabular-nums ${color}`}>{value}</p>
     </>
   );
-  const cls = 'block rounded-2xl border border-line bg-white p-4';
+  const cls = 'block rounded-2xl border border-line bg-surface p-4';
   return to ? <Link to={to} className={`${cls} hover:border-brand/40`}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 

@@ -25,7 +25,7 @@ export function StaffPage() {
 
   return (
     <>
-      <AdminHeader title="Team" intro="Invite AFIT News moderators. Moderators can approve posts and check claims, but cannot change settings."
+      <AdminHeader title="Team" intro="Invite moderators. Moderators can approve posts and check claims, but cannot change settings."
         actions={<Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setInvite(true)}>Invite someone</Button>} />
       {msg && <Alert tone={msg.tone} className="mb-4">{msg.text}</Alert>}
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : (
@@ -75,7 +75,7 @@ function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
         <TextField label="Full name" value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
         <TextField label="Email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
         <SelectField label="Role" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as 'admin' | 'moderator' })}>
-          <option value="moderator">Moderator (AFIT News)</option>
+          <option value="moderator">Moderator</option>
           <option value="admin">Main administrator</option>
         </SelectField>
         <Checkbox checked={v.can_record_handover} onChange={(c) => setV({ ...v, can_record_handover: c })} label="Can record handovers" />
@@ -140,7 +140,7 @@ export function AuditPage() {
     <>
       <AdminHeader title="Audit log" intro="Every action taken by the team." />
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : !data?.length ? <EmptyState title="No actions recorded yet" /> : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted"><tr><th className="p-3">When</th><th className="p-3">Who</th><th className="p-3">Action</th><th className="p-3">What</th></tr></thead>
             <tbody className="divide-y divide-line">
@@ -170,7 +170,7 @@ export function EmailsPage() {
     <>
       <AdminHeader title="Email log" intro="Emails the hub tried to send. “Skipped” means the email service is not set up yet." />
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : !data?.length ? <EmptyState title="No emails yet" /> : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
           {data.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-2 p-3 text-sm">
               <Pill tone={m.status === 'sent' ? 'brand' : m.status === 'failed' ? 'danger' : 'neutral'}>{m.status}</Pill>

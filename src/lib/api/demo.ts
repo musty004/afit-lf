@@ -1,6 +1,7 @@
 // Demo mode: the whole platform running in the browser with sample data.
 // Used when no Supabase project is configured, so you can preview every screen.
 // Data is saved in this browser only. Staff sign-in: any email, password "demo".
+import { illustrationFor } from '@/lib/illustration';
 import {
   ACTIVE_STATUSES, CLAIMABLE_STATUSES, EDITABLE_STATUSES, FINAL_STATUSES, addDays, canRenew, statusAfterClaim,
   statusAfterEdit, statusAfterRenew, type LfStatus,
@@ -25,7 +26,7 @@ interface Store {
   signedIn: string | null; seq: number;
 }
 
-const KEY = 'lfhub-demo-v1';
+const KEY = 'lfhub-demo-v2';
 const listeners = new Set<() => void>();
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const uid = () => crypto.randomUUID();
@@ -34,11 +35,13 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 function seed(): Store {
-  const categories: Category[] = [
-    'Phone', 'Laptop or tablet', 'ID card', 'ATM or bank card', 'Wallet or purse', 'Bag', 'Keys', 'Books and notes',
-    'Calculator', 'Earphones or charger', 'Clothing', 'Jewellery or watch', 'Other',
-  ].map((name, i) => ({
-    id: i + 1, name, slug: name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, ''),
+  // Same names and slugs as supabase/seed.sql.
+  const categories: Category[] = ([
+    ['Phone', 'phone'], ['Laptop or tablet', 'laptop'], ['ID card', 'id-card'], ['ATM or bank card', 'bank-card'],
+    ['Wallet or purse', 'wallet'], ['Bag', 'bag'], ['Keys', 'keys'], ['Books and notes', 'books'], ['Calculator', 'calculator'],
+    ['Earphones or charger', 'accessories'], ['Clothing', 'clothing'], ['Jewellery or watch', 'jewellery'], ['Other', 'other'],
+  ] as const).map(([name, slug], i) => ({
+    id: i + 1, name, slug,
     is_sensitive: name === 'ID card' || name === 'ATM or bank card', sort_order: i + 1, is_active: true,
   }));
   const locations: Location[] = [
@@ -67,7 +70,7 @@ function seed(): Store {
     returned_at: status === 'returned' ? iso(daysAgo(Math.max(ago - 2, 0))) : null, created_at: iso(daysAgo(ago)),
     rejection_reason: null, status_before_hidden: null, token: uid().replace(/-/g, '').slice(0, 43).padEnd(43, 'x'),
     private: { contact_name: 'Sample person', contact_email: 'sample@example.com', contact_phone: null, preferred_contact: 'email', private_details: null, hidden_detail: kind === 'found' ? 'Sample hidden detail' : null },
-    photos: [], ...extra,
+    photos: [illustrationFor(categories.find((c) => c.id === category_id)?.slug)], ...extra,
   });
   const reports = [
     mk(4821, 'found', 'approved', 'Black Tecno phone', 1, 1, 'Found a black Tecno phone on the library steps. It has a clear case.', 'Black', 1, { brand: 'Tecno', private: { contact_name: 'Sample finder', contact_email: 'finder@example.com', contact_phone: null, preferred_contact: 'email', private_details: 'Battery was at about 40%.', hidden_detail: 'Lock screen shows a red car' } }),

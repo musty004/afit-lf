@@ -54,7 +54,7 @@ export function ManagePage() {
     return (
       <div className="mx-auto max-w-2xl px-4 pt-8">
         <PageHeader title="Manage my post" intro="Paste the private link you got when you posted. It was also emailed to you if you gave an email address." />
-        <form onSubmit={openLink} className="space-y-4 rounded-2xl border border-line bg-white p-5">
+        <form onSubmit={openLink} className="space-y-4 rounded-2xl border border-line bg-surface p-5">
           {error && <Alert tone="error">{error}</Alert>}
           <TextField label="Private link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…/manage/LF-1234#t=…" />
           <Button type="submit" icon={<KeyRound className="h-4 w-4" />}>Open my post</Button>
@@ -120,7 +120,7 @@ function ManageBody({ refCode, token, view, setView }: { refCode: string; token:
       </div>
 
       {editing ? (
-        <form onSubmit={save} noValidate className="mt-6 space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <form onSubmit={save} noValidate className="mt-6 space-y-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <TextField label="Item name" maxLength={80} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} error={errors.title} />
           <TextArea label="Public description" maxLength={1000} showCount value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} error={errors.description} />
           <div className="grid gap-5 sm:grid-cols-2">

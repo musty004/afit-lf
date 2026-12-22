@@ -4,6 +4,7 @@ import {
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Logo';
+import { ThemeToggle } from '@/lib/theme';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
@@ -57,7 +58,7 @@ function Login() {
   }
   return (
     <div className="flex min-h-dvh items-center justify-center bg-paper px-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-white p-6">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-surface p-6">
         <Link to="/" aria-label="Back to the public site"><Logo /></Link>
         <h1 className="text-xl font-extrabold">Team sign-in</h1>
         {isDemo && <Alert tone="info">Demo mode: use any email and the password <strong>demo</strong>.</Alert>}
@@ -88,7 +89,7 @@ function SetPassword() {
   }
   return (
     <div className="flex min-h-dvh items-center justify-center bg-paper px-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-white p-6">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-surface p-6">
         <Logo />
         <h1 className="text-xl font-extrabold">Set your password</h1>
         <p className="text-sm text-muted">Open this page from the invite or reset email. Choose a password of at least 10 characters.</p>
@@ -127,7 +128,7 @@ function Shell() {
     <nav className="space-y-0.5" aria-label="Dashboard">
       {items.map(({ to, label, Icon }) => (
         <NavLink key={to} to={to} end={to === '/admin'}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold ${isActive ? 'bg-brand text-white' : 'text-ink-soft hover:bg-paper'}`}>
+          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold ${isActive ? 'bg-brand text-on-solid' : 'text-ink-soft hover:bg-paper'}`}>
           <Icon className="h-[18px] w-[18px]" aria-hidden="true" />{label}
         </NavLink>
       ))}
@@ -136,16 +137,16 @@ function Shell() {
 
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className="hidden border-r border-line bg-white p-4 lg:block">
-        <Link to="/" className="mb-6 block" title="Open the public site"><Logo compact /></Link>
+      <aside className="hidden border-r border-line bg-surface p-4 lg:block">
+        <div className="mb-6 flex items-center justify-between"><Link to="/" title="Open the public site"><Logo compact /></Link><ThemeToggle /></div>
         {nav}
         <Account />
       </aside>
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-white px-4 lg:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
         <Link to="/admin"><Logo compact /></Link>
-        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-lg p-2" aria-label="Menu">{open ? <X /> : <Menu />}</button>
+        <div className="flex items-center gap-1"><ThemeToggle /><button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-lg p-2" aria-label="Menu">{open ? <X /> : <Menu />}</button></div>
       </header>
-      {open && <div className="border-b border-line bg-white p-4 lg:hidden">{nav}<Account /></div>}
+      {open && <div className="border-b border-line bg-surface p-4 lg:hidden">{nav}<Account /></div>}
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <Routes>
           <Route index element={<Overview />} />

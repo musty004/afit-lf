@@ -59,7 +59,7 @@ export function ReportsPage() {
       <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
         {TABS.map((t) => (
           <button key={t} onClick={() => set('status', t === 'pending' ? '' : t)}
-            className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold ${status === t ? 'bg-ink text-white' : 'border border-line bg-white text-ink-soft'}`}>
+            className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold ${status === t ? 'bg-ink text-on-solid' : 'border border-line bg-surface text-ink-soft'}`}>
             {t === 'all' ? 'All' : t === 'pending' ? 'To review' : STATUS_LABELS[t]}
           </button>
         ))}
@@ -68,9 +68,9 @@ export function ReportsPage() {
         <div className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or enter LF- code" aria-label="Search posts"
-            className="min-h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[15px]" />
+            className="min-h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-[15px]" />
         </div>
-        <select value={kind ?? ''} onChange={(e) => set('kind', e.target.value)} aria-label="Lost or found" className="min-h-10 rounded-lg border border-line bg-white px-3 text-[15px]">
+        <select value={kind ?? ''} onChange={(e) => set('kind', e.target.value)} aria-label="Lost or found" className="min-h-10 rounded-lg border border-line bg-surface px-3 text-[15px]">
           <option value="">Lost and found</option><option value="lost">Lost only</option><option value="found">Found only</option>
         </select>
         <Button type="submit" size="sm">Search</Button>

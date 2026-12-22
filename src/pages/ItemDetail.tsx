@@ -2,7 +2,7 @@ import { ArrowLeft, Flag, HandHeart, Info, MessageCircle, PackageSearch } from '
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CLAIMABLE_STATUSES, FLAG_REASONS, FLAG_REASON_LABELS, OCCURRED_TIME_LABELS, whatsappShareText, type FlagReason } from '@shared/logic.ts';
-import { CategoryIcon } from '@/components/CategoryIcon';
+import { ItemImage } from '@/components/ItemImage';
 import { CopyButton } from '@/components/CopyButton';
 import { Turnstile } from '@/components/Turnstile';
 import { Alert } from '@/components/ui/Alert';
@@ -45,14 +45,8 @@ export function ItemDetail() {
       <Link to="/browse" className="mb-4 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand"><ArrowLeft className="h-4 w-4" />Back to all items</Link>
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <div className="overflow-hidden rounded-2xl border border-line bg-brand-soft">
-            {item.photos.length > 0
-              ? <img src={item.photos[photo]} alt={`Photo of ${item.title}`} className="aspect-[4/3] w-full object-cover" />
-              : <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-brand/70">
-                  <CategoryIcon slug={item.category_slug} className="h-16 w-16" />
-                  <span className="text-sm">{item.category_slug === 'id-card' || item.category_slug === 'bank-card' ? 'Photos of cards are kept private' : 'No photo'}</span>
-                </div>}
-          </div>
+          <ItemImage src={item.photos[photo]} slug={item.category_slug} alt={`Photo of ${item.title}`} eager
+            className="aspect-[4/3] rounded-2xl border border-line" />
           {item.photos.length > 1 && (
             <div className="mt-3 flex gap-2">
               {item.photos.map((p, i) => (
@@ -70,7 +64,7 @@ export function ItemDetail() {
           <h1 className="mt-2 text-[28px] font-extrabold leading-tight tracking-tight">{item.title}</h1>
           <p className="mt-1 text-sm text-muted">Posted {timeAgo(item.approved_at ?? item.created_at)}</p>
           <p className="mt-4 whitespace-pre-line text-[16px] leading-relaxed">{item.description}</p>
-          <div className="mt-4 rounded-2xl border border-line bg-white px-4">
+          <div className="mt-4 rounded-2xl border border-line bg-surface px-4">
             <Dl items={[
               ['Category', item.category],
               [item.kind === 'lost' ? 'Lost at' : 'Found at', [item.location, item.location_detail].filter(Boolean).join(', ')],
@@ -93,13 +87,13 @@ export function ItemDetail() {
                 <MessageCircle className="h-4 w-4" />Share on WhatsApp
               </a>
               <CopyButton text={url} label="Copy link" />
-              <button onClick={() => setFlagOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-white hover:text-danger">
+              <button onClick={() => setFlagOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-danger">
                 <Flag className="h-4 w-4" />Report this post
               </button>
             </div>
           </div>
 
-          <div className="mt-6 rounded-2xl bg-[#fff4e3] p-4 text-[15px] text-[#6b4208]">
+          <div className="mt-6 rounded-2xl bg-pending-soft p-4 text-[15px] text-pending">
             <p className="font-semibold">Stay safe</p>
             <p className="mt-1">Never pay to get an item back. All contact goes through the team, and handovers happen in a public place with an ID check.</p>
           </div>

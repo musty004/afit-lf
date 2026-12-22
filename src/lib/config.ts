@@ -9,5 +9,7 @@ export const config = {
 /** Demo mode runs entirely in the browser with sample data, for previews and development. */
 export const isDemo = !config.supabaseUrl || !config.supabaseAnonKey || import.meta.env.VITE_DEMO_MODE === 'true';
 
-export const PARTNER_NOTICE =
-  'A student-led platform developed in partnership with AFIT News. This platform is not an official AFIT administrative system unless formally approved.';
+export const BUILDER = { name: 'Muhammadmustapha Yusuf', url: 'https://github.com/musty004' };
+
+export const SITE_NOTICE =
+  'A student project, designed and built by Muhammadmustapha Yusuf. This platform is not an official AFIT administrative system unless formally approved.';

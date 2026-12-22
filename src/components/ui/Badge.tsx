@@ -1,16 +1,16 @@
 import { STATUS_LABELS, type LfStatus } from '@shared/logic.ts';
 
 const statusTone: Record<LfStatus, string> = {
-  pending: 'bg-[#fff4d6] text-[#7a5600]',
+  pending: 'bg-pending-soft text-pending',
   approved: 'bg-brand-soft text-brand-dark',
-  claimed: 'bg-[#efe7fb] text-[#5b2a9a]',
-  under_review: 'bg-[#efe7fb] text-[#5b2a9a]',
-  handover_arranged: 'bg-[#e1f3f6] text-[#0d5d6b]',
+  claimed: 'bg-review-soft text-review',
+  under_review: 'bg-review-soft text-review',
+  handover_arranged: 'bg-handover-soft text-handover',
   returned: 'bg-found-soft text-found',
   rejected: 'bg-danger-soft text-danger',
   hidden: 'bg-danger-soft text-danger',
-  expired: 'bg-[#eceff3] text-ink-soft',
-  closed: 'bg-[#eceff3] text-ink-soft',
+  expired: 'bg-neutral-soft text-ink-soft',
+  closed: 'bg-neutral-soft text-ink-soft',
 };
 
 export function StatusBadge({ status }: { status: LfStatus }) {
@@ -24,6 +24,6 @@ export function KindBadge({ kind }: { kind: 'lost' | 'found' }) {
 }
 
 export function Pill({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'danger' | 'brand' }) {
-  const t = tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'brand' ? 'bg-brand-soft text-brand-dark' : 'bg-[#eceff3] text-ink-soft';
+  const t = tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'brand' ? 'bg-brand-soft text-brand-dark' : 'bg-neutral-soft text-ink-soft';
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${t}`}>{children}</span>;
 }

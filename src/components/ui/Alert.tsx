@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 const tones = {
   info: { cls: 'border-brand/25 bg-brand-soft text-brand-dark', Icon: Info },
   success: { cls: 'border-found/25 bg-found-soft text-found', Icon: CheckCircle2 },
-  warning: { cls: 'border-signal/40 bg-[#fff4e3] text-[#7a4a05]', Icon: AlertTriangle },
+  warning: { cls: 'border-pending/40 bg-pending-soft text-pending', Icon: AlertTriangle },
   error: { cls: 'border-danger/25 bg-danger-soft text-danger', Icon: XCircle },
 };
 

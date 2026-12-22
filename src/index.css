@@ -1,31 +1,185 @@
 @import "tailwindcss";
+@import "@fontsource-variable/overpass/wght.css";
+@import "@fontsource-variable/overpass-mono/wght.css";
 
-@theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-ink: #12223b;
-  --color-ink-soft: #3d4a60;
-  --color-muted: #5b6577;
-  --color-line: #dde3ec;
-  --color-paper: #f4f6f9;
-  --color-brand: #1d4f91;
-  --color-brand-dark: #153b6e;
-  --color-brand-soft: #e7eef8;
-  --color-signal: #e8962e;
-  --color-lost: #9a4a07;
-  --color-lost-soft: #fdf0dd;
-  --color-found: #14653a;
-  --color-found-soft: #dcf3e5;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+  Design notes
+  The hub borrows from airport baggage claim: night-blue boards, signage yellow,
+  luggage-tag reference codes. Overpass descends from Highway Gothic, the lettering
+  of road and airport signs. The mono cut is used only on the claim board.
+  Dark is the default theme; light is chosen with the switch in the header.
+*/
+@theme inline {
+  --font-sans: "Overpass Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "Overpass Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-on-solid: var(--on-solid);
+
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-signal: var(--signal);
+
+  --color-lost: var(--lost);
+  --color-lost-soft: var(--lost-soft);
+  --color-found: var(--found);
+  --color-found-soft: var(--found-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-pending: var(--pending);
+  --color-pending-soft: var(--pending-soft);
+  --color-review: var(--review);
+  --color-review-soft: var(--review-soft);
+  --color-handover: var(--handover);
+  --color-handover-soft: var(--handover-soft);
+  --color-neutral-soft: var(--neutral-soft);
+
+  --color-board: var(--board);
+  --color-board-cell: var(--board-cell);
+  --color-board-text: var(--board-text);
+}
+
+/* Night apron: the default */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0c1524;
+  --surface: #132036;
+  --raised: #1a2a45;
+  --line: #273a58;
+  --ink: #e9eff8;
+  --ink-soft: #c2cee0;
+  --muted: #93a3ba;
+  --on-solid: #0c1524;
+
+  --brand: #f4c430;
+  --brand-strong: #ffd965;
+  --brand-soft: color-mix(in srgb, #f4c430 14%, transparent);
+  --signal: #f4c430;
+
+  --lost: #ff9f5a;
+  --lost-soft: color-mix(in srgb, #ff9f5a 16%, transparent);
+  --found: #46d39a;
+  --found-soft: color-mix(in srgb, #46d39a 15%, transparent);
+  --danger: #ff7b72;
+  --danger-soft: color-mix(in srgb, #ff7b72 15%, transparent);
+  --pending: #f7cf63;
+  --pending-soft: color-mix(in srgb, #f7cf63 14%, transparent);
+  --review: #c3a5ff;
+  --review-soft: color-mix(in srgb, #c3a5ff 15%, transparent);
+  --handover: #5fd0e3;
+  --handover-soft: color-mix(in srgb, #5fd0e3 14%, transparent);
+  --neutral-soft: color-mix(in srgb, #93a3ba 16%, transparent);
+
+  --board: #070d18;
+  --board-cell: #111b2c;
+  --board-text: #f4c430;
+}
+
+/* Terminal day */
+[data-theme="light"] {
+  color-scheme: light;
+  --paper: #edf1f6;
+  --surface: #ffffff;
+  --raised: #f5f7fa;
+  --line: #d3dbe6;
+  --ink: #0f1b2d;
+  --ink-soft: #33425a;
+  --muted: #56647b;
+  --on-solid: #ffffff;
+
+  --brand: #1c4a8a;
+  --brand-strong: #143865;
+  --brand-soft: #e4ecf7;
+  --signal: #e0a800;
+
+  --lost: #a64b00;
+  --lost-soft: #fdeedc;
+  --found: #11734a;
+  --found-soft: #dcf3e7;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --pending: #7a5600;
+  --pending-soft: #fff1c9;
+  --review: #5b2a9a;
+  --review-soft: #efe7fb;
+  --handover: #0d5d6b;
+  --handover-soft: #def2f5;
+  --neutral-soft: #e9edf2;
+
+  --board: #0f1b2d;
+  --board-cell: #182841;
+  --board-text: #f4c430;
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-paper text-ink antialiased; }
-  :focus-visible { outline: 3px solid var(--color-signal); outline-offset: 2px; border-radius: 4px; }
-  dialog::backdrop { background: rgb(18 34 59 / 0.55); }
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; border-radius: 4px; }
+  dialog { background: var(--surface); color: var(--ink); }
+  dialog::backdrop { background: rgb(4 9 18 / 0.7); }
+  ::selection { background: color-mix(in srgb, var(--signal) 40%, transparent); }
+}
+
+/* Split-flap cell on the claim board */
+.flap {
+  position: relative;
+  display: inline-block;
+  background: var(--board-cell);
+  color: var(--board-text);
+  border-radius: 3px;
+  text-align: center;
+  line-height: 1;
+}
+.flap::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: rgb(0 0 0 / 0.55);
+}
+.flap-in {
+  animation: flap 520ms cubic-bezier(.3,.7,.4,1) both;
+  transform-origin: 50% 50%;
+}
+@keyframes flap {
+  0% { transform: rotateX(90deg); opacity: 0.2; }
+  60% { transform: rotateX(-12deg); opacity: 1; }
+  100% { transform: rotateX(0); }
+}
+
+/* Luggage-tag reference code: a punched hole on the left */
+.tag-code {
+  position: relative;
+  padding-left: 1.15rem;
+}
+.tag-code::before {
+  content: "";
+  position: absolute;
+  left: 0.4rem;
+  top: 50%;
+  width: 0.38rem;
+  height: 0.38rem;
+  margin-top: -0.19rem;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
 }

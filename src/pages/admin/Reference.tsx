@@ -58,7 +58,7 @@ export function LocationsPage() {
   const [edit, setEdit] = useState<Partial<Location> | null>(null);
   return (
     <>
-      <AdminHeader title="Campus locations" intro="The places people can choose on the forms. Agree this list with AFIT News."
+      <AdminHeader title="Campus locations" intro="The places people can choose on the forms. Keep it to well-known, public places."
         actions={<Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({ name: '', zone: '', is_active: true, sort_order: 50 })}>Add location</Button>} />
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : (
         <RefList rows={(data ?? []).map((l) => ({ id: l.id, name: l.name, sub: l.zone ?? '', active: l.is_active, raw: l }))} onEdit={(l) => setEdit(l as Location)} />
@@ -95,7 +95,7 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<Location>; 
 
 function RefList({ rows, onEdit }: { rows: { id: number; name: string; sub: string; active: boolean; raw: unknown }[]; onEdit: (raw: unknown) => void }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.id} className="flex items-center gap-3 p-3.5">
           <div className="min-w-0 flex-1"><p className="font-semibold">{r.name}</p>{r.sub && <p className="truncate text-sm text-muted">{r.sub}</p>}</div>

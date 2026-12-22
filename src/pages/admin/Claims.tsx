@@ -21,7 +21,7 @@ export function ClaimsPage() {
       <AdminHeader title="Claims" intro="Compare each claim with the finder’s hidden detail before connecting anyone." />
       <div className="mb-4 flex gap-1.5">
         {(['open', 'all'] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${filter === f ? 'bg-ink text-white' : 'border border-line bg-white text-ink-soft'}`}>
+          <button key={f} onClick={() => setFilter(f)} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${filter === f ? 'bg-ink text-on-solid' : 'border border-line bg-surface text-ink-soft'}`}>
             {f === 'open' ? 'Waiting for a decision' : 'All claims'}
           </button>
         ))}

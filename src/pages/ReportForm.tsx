@@ -161,7 +161,7 @@ export function ReportForm({ kind }: { kind: Kind }) {
             <legend className="mb-2 text-[15px] font-semibold">Best way to contact you</legend>
             <div className="flex flex-wrap gap-2">
               {(['email', 'whatsapp', 'phone'] as const).map((m) => (
-                <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-[15px] font-medium ${v.preferred_contact === m ? 'border-brand bg-brand-soft' : 'border-line bg-white'}`}>
+                <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-[15px] font-medium ${v.preferred_contact === m ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`}>
                   <input type="radio" name="preferred" value={m} checked={v.preferred_contact === m} onChange={() => set('preferred_contact', m)} className="accent-brand" />
                   {m === 'email' ? 'Email' : m === 'whatsapp' ? 'WhatsApp' : 'Phone call'}
                 </label>
@@ -170,7 +170,7 @@ export function ReportForm({ kind }: { kind: Kind }) {
           </fieldset>
         </Section>
 
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <Checkbox checked={v.consent} onChange={(c) => set('consent', c)} error={errors.consent}
             label={<>I agree to the <Link to="/safety" target="_blank" className="font-semibold text-brand underline">privacy notice</Link>. My contact details are kept private and shared only with the other person once a claim is confirmed.</>} />
           <Turnstile onToken={setToken} resetKey={resetKey} />
@@ -187,7 +187,7 @@ export function ReportForm({ kind }: { kind: Kind }) {
 function Success({ kind, result, email }: { kind: Kind; result: SubmitReportResult; email: boolean }) {
   return (
     <div className="mx-auto max-w-2xl px-4 pt-10">
-      <div className="rounded-2xl border border-line bg-white p-6 text-center sm:p-8">
+      <div className="rounded-2xl border border-line bg-surface p-6 text-center sm:p-8">
         <CheckCircle2 className="mx-auto h-14 w-14 text-found" aria-hidden="true" />
         <h1 className="mt-3 text-2xl font-extrabold">Thank you, your report is in</h1>
         <p className="mt-2 text-[16px] text-ink-soft">A moderator will check it soon. It will appear on the site once approved.</p>
@@ -195,13 +195,13 @@ function Success({ kind, result, email }: { kind: Kind; result: SubmitReportResu
         <p className="mt-1 text-4xl font-extrabold tracking-wider text-brand">{result.refCode}</p>
       </div>
       {result.manageUrl && (
-        <div className="mt-4 rounded-2xl border-2 border-signal bg-[#fff8ec] p-5 sm:p-6">
+        <div className="mt-4 rounded-2xl border-2 border-signal bg-pending-soft p-5 sm:p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold"><KeyRound className="h-5 w-5" />Save your private link</h2>
           <p className="mt-1.5 text-[15px] text-ink-soft">
             Use it to edit, close or renew your post. Anyone with this link can change your post, so don’t share it.
             {email ? ' We have also emailed it to you.' : ' You did not give an email, so copy it now. We cannot send it again.'}
           </p>
-          <p className="mt-3 break-all rounded-lg bg-white p-3 font-mono text-sm">{result.manageUrl}</p>
+          <p className="mt-3 break-all rounded-lg bg-surface p-3 font-mono text-sm">{result.manageUrl}</p>
           <div className="mt-3 flex flex-wrap gap-2"><CopyButton text={result.manageUrl} label="Copy private link" /></div>
         </div>
       )}

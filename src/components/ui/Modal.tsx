@@ -11,7 +11,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="modal-title"
-      className={`m-auto w-[calc(100%-1.5rem)] ${wide ? 'max-w-2xl' : 'max-w-lg'} rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl`}>
+      className={`m-auto w-[calc(100%-1.5rem)] ${wide ? 'max-w-2xl' : 'max-w-lg'} rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl`}>
       {open && (
         <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-4">
@@ -35,7 +35,7 @@ export function ConfirmModal({ open, onClose, onConfirm, title, body, confirmLab
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-line px-4 font-semibold hover:bg-paper">Cancel</button>
         <button type="button" onClick={onConfirm} disabled={loading}
-          className={`min-h-11 rounded-lg px-4 font-semibold text-white disabled:opacity-60 ${danger ? 'bg-danger hover:bg-[#931b12]' : 'bg-brand hover:bg-brand-dark'}`}>
+          className={`min-h-11 rounded-lg px-4 font-semibold text-on-solid disabled:opacity-60 ${danger ? 'bg-danger hover:opacity-90' : 'bg-brand hover:bg-brand-dark'}`}>
           {loading ? 'Please wait…' : confirmLabel}
         </button>
       </div>

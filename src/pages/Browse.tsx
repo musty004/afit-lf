@@ -10,7 +10,7 @@ import { usePublicConfig } from '@/lib/config-context';
 import { useDocumentTitle } from '@/lib/hooks';
 
 const PAGE = 12;
-const select = 'min-h-11 w-full rounded-lg border border-line bg-white px-3 text-[15px] focus:border-brand focus:outline-none';
+const select = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-[15px] focus:border-brand focus:outline-none';
 
 export function Browse() {
   useDocumentTitle('Browse items');
@@ -69,7 +69,7 @@ export function Browse() {
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Show">
         {[['', 'Everything'], ['found', 'Found items'], ['lost', 'Lost items']].map(([v, l]) => (
           <button key={l} role="tab" aria-selected={(filters.kind ?? '') === v} onClick={() => set('kind', v)}
-            className={`min-h-10 shrink-0 rounded-full px-4 text-[15px] font-semibold ${(filters.kind ?? '') === v ? 'bg-ink text-white' : 'border border-line bg-white text-ink-soft'}`}>
+            className={`min-h-10 shrink-0 rounded-full px-4 text-[15px] font-semibold ${(filters.kind ?? '') === v ? 'bg-ink text-on-solid' : 'border border-line bg-surface text-ink-soft'}`}>
             {l}
           </button>
         ))}
@@ -80,17 +80,17 @@ export function Browse() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden="true" />
           <input id="browse-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Item, colour, brand or reference code"
-            className="block min-h-11 w-full rounded-lg border border-line bg-white pl-10 pr-3 text-[16px] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            className="block min-h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-3 text-[16px] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
         </div>
         <Button type="submit">Search</Button>
         <Button type="button" variant="secondary" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters} aria-controls="filters"
           icon={<SlidersHorizontal className="h-4 w-4" />}>
-          <span className="hidden sm:inline">Filters</span>{activeFilters > 0 && <span className="rounded-full bg-brand px-1.5 text-xs text-white">{activeFilters}</span>}
+          <span className="hidden sm:inline">Filters</span>{activeFilters > 0 && <span className="rounded-full bg-brand px-1.5 text-xs text-on-solid">{activeFilters}</span>}
         </Button>
       </form>
 
       {showFilters && (
-        <div id="filters" className="mt-3 grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-4">
+        <div id="filters" className="mt-3 grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-4">
           <label className="text-sm font-semibold">Category
             <select className={`${select} mt-1`} value={params.get('category') ?? ''} onChange={(e) => set('category', e.target.value)}>
               <option value="">All categories</option>

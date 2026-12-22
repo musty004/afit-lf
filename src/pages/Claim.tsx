@@ -73,7 +73,7 @@ export function ClaimPage() {
   if (done) {
     return (
       <div className="mx-auto max-w-2xl px-4 pt-10">
-        <div className="rounded-2xl border border-line bg-white p-6 text-center sm:p-8">
+        <div className="rounded-2xl border border-line bg-surface p-6 text-center sm:p-8">
           <CheckCircle2 className="mx-auto h-14 w-14 text-found" aria-hidden="true" />
           <h1 className="mt-3 text-2xl font-extrabold">Thank you, we got your message</h1>
           <p className="mt-2 text-ink-soft">
@@ -95,7 +95,7 @@ export function ClaimPage() {
           ? 'Tell us about your item. A moderator checks every claim before putting you in touch with the finder.'
           : 'Tell us where you found it. A moderator will check and put you in touch with the owner.'} />
 
-      <Link to={`/item/${item.ref_code}`} className="mb-5 flex items-center gap-3 rounded-2xl border border-line bg-white p-4 hover:border-brand/40">
+      <Link to={`/item/${item.ref_code}`} className="mb-5 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 hover:border-brand/40">
         <KindBadge kind={item.kind} />
         <span className="min-w-0 flex-1"><span className="block truncate font-bold">{item.title}</span>
           <span className="text-sm text-muted">{item.location ?? item.location_detail} · {formatDate(item.occurred_on)} · {item.ref_code}</span></span>
@@ -131,7 +131,7 @@ export function ClaimPage() {
             <legend className="mb-2 text-[15px] font-semibold">Best way to contact you</legend>
             <div className="flex flex-wrap gap-2">
               {(['email', 'whatsapp', 'phone'] as const).map((m) => (
-                <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-[15px] font-medium ${v.preferred_contact === m ? 'border-brand bg-brand-soft' : 'border-line bg-white'}`}>
+                <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-[15px] font-medium ${v.preferred_contact === m ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`}>
                   <input type="radio" name="preferred" checked={v.preferred_contact === m} onChange={() => set('preferred_contact', m)} className="accent-brand" />
                   {m === 'email' ? 'Email' : m === 'whatsapp' ? 'WhatsApp' : 'Phone call'}
                 </label>
@@ -140,7 +140,7 @@ export function ClaimPage() {
           </fieldset>
         </Section>
 
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <Checkbox checked={v.consent} onChange={(c) => set('consent', c)} error={errors.consent}
             label={<>I agree to the <Link to="/safety" target="_blank" className="font-semibold text-brand underline">privacy notice</Link>, and I understand I must show my ID at handover.</>} />
           <Turnstile onToken={setToken} resetKey={resetKey} />

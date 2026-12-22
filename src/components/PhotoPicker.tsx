@@ -30,7 +30,7 @@ export function PhotoPicker({ photos, onChange, error, sensitive }: { photos: Bl
   return (
     <div>
       {sensitive && (
-        <p className="mb-3 rounded-lg bg-[#fff4e3] p-3 text-sm text-[#7a4a05]">
+        <p className="mb-3 rounded-lg bg-pending-soft p-3 text-sm text-pending">
           Photos of ID or bank cards are never shown publicly. Only the moderators see them.
         </p>
       )}
@@ -39,7 +39,7 @@ export function PhotoPicker({ photos, onChange, error, sensitive }: { photos: Bl
           <div key={u} className="relative h-24 w-24 overflow-hidden rounded-xl border border-line">
             <img src={u} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
             <button type="button" onClick={() => onChange(photos.filter((_, j) => j !== i))}
-              className="absolute right-1 top-1 rounded-full bg-ink/80 p-1 text-white" aria-label={`Remove photo ${i + 1}`}>
+              className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white" aria-label={`Remove photo ${i + 1}`}>
               <X className="h-3.5 w-3.5" />
             </button>
           </div>

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LinkButton } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/Misc';
-import { PARTNER_NOTICE } from '@/lib/config';
+import { SITE_NOTICE } from '@/lib/config';
 import { settingString, usePublicConfig } from '@/lib/config-context';
 import { useDocumentTitle } from '@/lib/hooks';
 
@@ -23,13 +23,13 @@ export function About() {
   return (
     <Page title="About the hub" intro="One place for everything lost and found at AFIT, instead of messages that get buried in group chats.">
       <section>
-        <h2>Why we built it</h2>
-        <p>AFIT News has been helping people find lost items by message for a long time. It works, but posts get lost in chats, replies take time and nobody can search what has already been found. The hub puts every report in one searchable place, checked by a moderator, with a safe way to return items.</p>
+        <h2>Why it exists</h2>
+        <p>Right now, lost items on campus are announced in group chats and by word of mouth. Posts get buried, replies take time, and nobody can search what has already been found. The hub puts every report in one searchable place, checked before it goes live, with a safe way to return items.</p>
       </section>
       <section>
         <h2>Who runs it</h2>
-        <p>The hub is a student project, run in partnership with AFIT News. A small team of student moderators checks every post and every claim.</p>
-        <p className="mt-3 rounded-xl bg-white p-4 text-[15px]">{PARTNER_NOTICE}</p>
+        <p>I’m Muhammadmustapha Yusuf, an Aerospace Engineering student at AFIT. I designed and built the hub, and I run it. Every post and every claim is checked by the hub’s moderators before anything is shared.</p>
+        <p className="mt-3 rounded-xl border border-line bg-surface p-4 text-[15px]">{SITE_NOTICE}</p>
       </section>
       <section>
         <h2>What it costs</h2>
@@ -99,7 +99,7 @@ export function Safety() {
         <p className="mt-3"><strong className="text-ink">Who can see it.</strong> The public sees only the item description, the general place and date, and photos (never photos of ID or bank cards). Your contact details, hidden detail and private notes are seen only by the moderators. When a claim is confirmed, we share your name and preferred contact with the other person so you can arrange the handover.</p>
         <p className="mt-3"><strong className="text-ink">How long we keep it.</strong> About {Math.round(retention / 30)} months after a post ends (returned, closed, expired or rejected), we delete your contact details, hidden details and photos. We keep a basic record that an item was reported or returned, without your personal details.</p>
         <p className="mt-3"><strong className="text-ink">Your rights.</strong> You can see and change your details from your private link at any time, or close your post. To ask us to correct or delete your information, contact {email ? <a className="font-semibold text-brand" href={`mailto:${email}`}>{email}</a> : 'the team'} with your reference code.</p>
-        <p className="mt-3"><strong className="text-ink">Who we are.</strong> {PARTNER_NOTICE}</p>
+        <p className="mt-3"><strong className="text-ink">Who we are.</strong> {SITE_NOTICE}</p>
       </section>
     </Page>
   );
@@ -124,7 +124,7 @@ export function Terms() {
       </section>
       <section>
         <h2>About the platform</h2>
-        <p>{PARTNER_NOTICE} The AFIT name is used only to say which campus the hub serves.</p>
+        <p>{SITE_NOTICE} The AFIT name is used only to say which campus the hub serves.</p>
       </section>
     </Page>
   );
@@ -138,12 +138,12 @@ export function Contact() {
     <Page title="Contact the team" intro="Lost your private link, need to hand in an ID card, or have a question? Get in touch. Include your reference code if you have one.">
       <div className="grid gap-3 sm:grid-cols-2">
         {email && (
-          <a href={`mailto:${email}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-5 hover:border-brand/40">
+          <a href={`mailto:${email}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-brand/40">
             <Mail className="h-6 w-6 text-brand" /><span><span className="block font-bold text-ink">Email</span><span className="text-[15px]">{email}</span></span>
           </a>
         )}
         {wa && (
-          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-line bg-white p-5 hover:border-brand/40">
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-brand/40">
             <MessageCircle className="h-6 w-6 text-found" /><span><span className="block font-bold text-ink">WhatsApp</span><span className="text-[15px]">Message the team</span></span>
           </a>
         )}

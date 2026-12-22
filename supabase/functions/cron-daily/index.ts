@@ -49,5 +49,9 @@ serve(async (req) => {
     await db().from('lf_photos').delete().in('id', archived.map((p) => p.id));
   }
 
-  return { expired, reminded, purged, photosRemoved: archived?.length ?? 0 };
+  // Clear finders' messages and contacts on QR tag scans after the retention period.
+  const { data: tagScansCleared, error: e3 } = await db().rpc('purge_tag_scans');
+  if (e3) throw e3;
+
+  return { expired, reminded, purged, photosRemoved: archived?.length ?? 0, tagScansCleared };
 });

@@ -29,7 +29,10 @@ Keep a private note of every key as you go. Never put a secret key in the code, 
 1. Open **SQL Editor → New query**.
 2. Paste the whole of `supabase/migrations/20261222000100_schema.sql` and click **Run**.
 3. New query again: paste `supabase/migrations/20261222000200_functions_security.sql` and **Run**.
-4. New query again: paste `supabase/seed.sql` and **Run**.
+4. New query again: paste `supabase/migrations/20261223000100_matches_tags.sql` and **Run**. This adds instant matches, match alerts and QR tags.
+5. New query again: paste `supabase/seed.sql` and **Run**.
+
+Already set up before the matches and QR tags update? Run only step 4, then deploy the functions again (step 8).
 
 **Option B, with the Supabase CLI**
 
@@ -101,7 +104,7 @@ npx supabase functions deploy
 
 `supabase/config.toml` already sets `verify_jwt = false` for each function. That is intended: public functions check Turnstile and rate limits themselves, and staff functions check the signed-in user themselves.
 
-Check: **Edge Functions** should list `submit-report`, `submit-claim`, `flag-report`, `manage-report`, `admin-action`, `admin-users` and `cron-daily`.
+Check: **Edge Functions** should list `submit-report`, `submit-claim`, `flag-report`, `manage-report`, `admin-action`, `admin-users`, `tags` and `cron-daily`.
 
 ## 9. Host the website
 
@@ -140,6 +143,9 @@ Open your site in a private browser window and:
 - [ ] Check **Email log** for sent emails, and **Audit log** for your actions.
 - [ ] In **Settings**, set the real contact email and WhatsApp number, and the safe handover places.
 - [ ] In **Locations**, replace the starter list with real, well-known places on campus.
+- [ ] Post a lost item with your email, then post and approve a matching found item. You get a "A found item may be yours" email.
+- [ ] Make a QR tag at `/tags`, scan the sticker with another phone and send a message. You get a "Someone found your…" email.
+- [ ] Print a poster from **Dashboard → Posters** and scan it. The found-item form opens with that place filled in.
 
 ## Local development
 

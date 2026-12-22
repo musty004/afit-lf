@@ -27,3 +27,7 @@ import_map = "./functions/deno.json"
 [functions.cron-daily]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.tags]
+verify_jwt = false
+import_map = "./functions/deno.json"

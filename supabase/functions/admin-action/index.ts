@@ -1,4 +1,5 @@
 // Staff only: moderation, claim decisions and handovers. Every action is written to the audit log.
+import { alertLostOwners, existingMatches } from '../_shared/matches.ts';
 import { serve, HttpError } from '../_shared/http.ts';
 import { adminActionSchema } from '../_shared/schemas.ts';
 import { ACTIVE_STATUSES, addDays, type LfStatus } from '../_shared/logic.ts';
@@ -71,6 +72,7 @@ serve(async (req, body) => {
       }).eq('id', r.id));
       if (!r.categories?.is_sensitive) await publishPhotos(r.id);
       await audit(actor, 'approve_report', 'lf_reports', r.id, { ref: r.ref_code });
+      const matches = r.kind === 'lost' ? await existingMatches(r.id) : [];
       if (r.lf_private?.contact_email) {
         await sendEmail({
           to: r.lf_private.contact_email, template: 'report_approved', reportId: r.id,
@@ -78,11 +80,15 @@ serve(async (req, body) => {
           heading: 'Your post is now live',
           paragraphs: [
             `"${r.title}" is now visible on the site. Share it to reach more people.`,
+            ...(matches.length
+              ? [`Good news: ${matches.length === 1 ? 'a found item already on the hub looks' : `${matches.length} found items already on the hub look`} like yours: ${matches.map((m) => `${m.title} (${listingUrl(m.ref_code)})`).join('; ')}.`]
+              : r.kind === 'lost' ? ['If a found item that looks like yours is posted, we will email you straight away.'] : []),
             'To edit or close it, use the private link from your first email.',
           ],
           button: { label: 'View your post', url: listingUrl(r.ref_code) },
         });
       }
+      if (r.kind === 'found') await alertLostOwners({ id: r.id, ref_code: r.ref_code, title: r.title });
       return { ok: true };
     }
 

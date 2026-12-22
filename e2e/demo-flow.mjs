@@ -52,10 +52,10 @@ await p.getByLabel('Your name').fill('Test Finder');
 await p.getByRole('textbox', { name: 'Email' }).fill('finder@example.com');
 await p.locator('input[type=checkbox]').check();
 await p.click('button:has-text("Send for review")');
-await p.waitForSelector('text=Your reference code');
+await p.waitForSelector('text=Your report is in');
 await p.screenshot({ path: `${shots}/m-report-success.png`, fullPage: true });
 const manageUrl = (await p.locator('p.font-mono').textContent()).trim();
-const newRef = (await p.locator('p.text-4xl').textContent()).trim();
+const newRef = (await p.locator('strong.font-mono').first().textContent()).trim();
 ok(`report submitted ${newRef}`, /^LF-\d{4}$/.test(newRef));
 
 // Manage

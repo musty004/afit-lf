@@ -37,6 +37,13 @@ Two roles: the **main administrator** (everything) and **moderators** (moderatio
 - Private links are 43 random characters; only a salted SHA-256 hash is stored
 - Every team action is written to the audit log
 
+## What makes it different
+
+- **Instant matches.** While someone fills in a lost-item report, the form already shows found items that look like theirs. After posting they see possible matches, and if they leave an email they are alerted when a matching found item goes live. Scoring is in `supabase/migrations/20261223000100_matches_tags.sql` and mirrored in `_shared/logic.ts` (the tests check both give the same numbers).
+- **QR tags.** Students print a free sticker for their things at `/tags`. A finder who scans it lands on `/t/TG-XXXXXX`, says where they found it, and the owner is emailed. Neither sees the other's details unless the finder chooses to share a contact. Owners manage tags from a private link.
+- **Drop-point posters.** `/poster?location=ID` prints an A4 poster whose QR opens the found form with that place filled in.
+- **Moments to share.** A boarding-pass claim ticket after posting, a 1080 × 1920 WhatsApp status card for every post, and a "Returned" stamp on returned items. All are drawn in the browser, so they work offline.
+
 ## Look, offline use and images
 
 - **Dark mode first.** The site opens in dark mode. The sun and moon button in the header switches to light mode, and the choice is remembered on that phone.
@@ -105,10 +112,14 @@ docs/                     setup guide, moderation checklist, troubleshooting
 
 ```bash
 npm run typecheck        # TypeScript for the website
-npm test                 # unit tests (validation and status rules)
+npm test                 # unit tests (validation, status rules, match scoring, tags)
 npm run build            # production build
 npm run lint:functions   # type-check the Edge Functions (needs Deno)
 ```
+
+Browser tests run against the demo build: `npm run build && npx vite preview --port 4173`, then
+`node e2e/demo-flow.mjs` (posting, claims, moderation, handovers) and `node e2e/features.mjs`
+(matches, tickets, status cards, QR tags, posters). They need `playwright-core` and Chrome.
 
 ## More
 

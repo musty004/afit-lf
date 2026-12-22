@@ -45,6 +45,9 @@ serve(async (req, body) => {
     throw error;
   }
   const row = (data as { report_id: string; ref_code: string }[])[0];
+  if (input.kind === 'lost' && !input.notify_matches) {
+    await db().from('lf_private').update({ notify_matches: false }).eq('report_id', row.report_id);
+  }
 
   // Signed upload links: the browser uploads compressed photos straight to private storage.
   const uploads: { path: string; token: string }[] = [];
@@ -78,6 +81,8 @@ serve(async (req, body) => {
       heading: 'Thank you, we have your report',
       paragraphs: [
         `Your reference code is ${row.ref_code}. A moderator will check it before it appears on the site.`,
+        ...(input.kind === 'lost' && input.notify_matches
+          ? ['If a found item that looks like yours is posted, we will email you straight away.'] : []),
         'Keep this email. The button below is your private link to edit, close or renew your post. Anyone with this link can change your post, so do not share it.',
       ],
       button: { label: 'Manage my post', url: link },

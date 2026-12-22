@@ -144,3 +144,57 @@ export function whatsappShareText(kind: 'lost' | 'found', title: string, locatio
 export function looksLikeContactInfo(text: string): boolean {
   return /(\+?\d[\d\s-]{8,}\d)|([^\s@]+@[^\s@]+\.[^\s@]+)/.test(text);
 }
+
+// ---------------------------------------------------------------------------
+// Instant matches. Mirrors public.lf_words() and public.match_score() in
+// supabase/migrations/20261223000100_matches_tags.sql. Change both together.
+// ---------------------------------------------------------------------------
+const STOP_WORDS = new Set(['the', 'and', 'with', 'for', 'has', 'have', 'had', 'was', 'were', 'its', 'this', 'that', 'near',
+  'from', 'left', 'lost', 'found', 'item', 'one', 'some', 'very', 'not', 'but', 'are', 'you', 'your', 'his', 'her', 'they',
+  'them', 'there', 'here', 'inside', 'outside', 'around', 'about', 'please', 'someone', 'anyone', 'today', 'yesterday',
+  'morning', 'afternoon', 'evening', 'night', 'campus', 'afit']);
+
+export function matchWords(text: string | null | undefined): string[] {
+  const words = (text ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  return [...new Set(words)];
+}
+
+export interface MatchFields {
+  category_id?: number | null;
+  location_id?: number | null;
+  colour?: string | null;
+  brand?: string | null;
+  occurred_on?: string | null;
+  words: string[];
+}
+
+/** Default points for a match to be shown, and to trigger an email alert. */
+export const MATCH_SHOW_SCORE = 45;
+export const MATCH_ALERT_SCORE = 60;
+
+const contains = (a?: string | null, b?: string | null) => {
+  const x = (a ?? '').trim().toLowerCase();
+  const y = (b ?? '').trim().toLowerCase();
+  return x !== '' && y !== '' && (x.includes(y) || y.includes(x));
+};
+const dayNumber = (d: string) => Math.round(Date.parse(d + 'T00:00:00Z') / 86_400_000);
+
+/** Points for how likely two posts describe the same item. q is the post being matched (of kind qKind), c the candidate. */
+export function matchScore(qKind: 'lost' | 'found', q: MatchFields, c: MatchFields): number {
+  let s = 0;
+  if (q.category_id != null && q.category_id === c.category_id) s += 40;
+  if (q.location_id != null && q.location_id === c.location_id) s += 20;
+  if (contains(q.colour, c.colour)) s += 15;
+  if (contains(q.brand, c.brand)) s += 10;
+  if (q.occurred_on && c.occurred_on) {
+    const qd = dayNumber(q.occurred_on);
+    const cd = dayNumber(c.occurred_on);
+    const gap = Math.abs(qd - cd);
+    if (gap <= 2) s += 15; else if (gap <= 7) s += 10; else if (gap <= 21) s += 5;
+    const [lostOn, foundOn] = qKind === 'lost' ? [qd, cd] : [cd, qd];
+    if (foundOn < lostOn - 2) s -= 10;
+  }
+  const shared = q.words.filter((w) => c.words.includes(w)).length;
+  s += Math.min(shared * 5, 20);
+  return s;
+}

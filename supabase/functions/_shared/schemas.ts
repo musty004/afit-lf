@@ -83,6 +83,7 @@ export const reportFieldsSchema = z.object({
 });
 
 export const reportInputSchema = reportFieldsSchema.extend({
+  notify_matches: z.boolean().default(true),
   consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
   photos: z.array(photoMetaSchema).max(MAX_PHOTOS, `Add up to ${MAX_PHOTOS} photos`).default([]),
 }).merge(botFields).superRefine((d, ctx) => {
@@ -184,6 +185,59 @@ export const adminUserSchema = z.discriminatedUnion('action', [
   }),
 ]);
 export type AdminUserAction = z.infer<typeof adminUserSchema>;
+
+// ---------------------------------------------------------------------------
+// QR tags
+// ---------------------------------------------------------------------------
+export const TAG_CODE = /^TG-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+
+const tagFields = {
+  label: text(2, 60, 'Item name'),
+  note: optionalText(200, 'Note for the finder'),
+};
+
+function checkTagText(d: { label?: string; note?: string }, ctx: z.RefinementCtx) {
+  if (d.label && looksLikeContactInfo(d.label)) {
+    ctx.addIssue({ code: 'custom', path: ['label'], message: 'Leave phone numbers and emails out. The finder contacts you through the hub.' });
+  }
+  if (d.note && looksLikeContactInfo(d.note)) {
+    ctx.addIssue({ code: 'custom', path: ['note'], message: 'Leave phone numbers and emails out. The finder contacts you through the hub.' });
+  }
+}
+
+export const tagCreateSchema = z.object({
+  action: z.literal('create'),
+  ...tagFields,
+  owner_name: text(2, 80, 'Your name'),
+  owner_email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
+}).merge(botFields).superRefine(checkTagText);
+export type TagCreateInput = z.infer<typeof tagCreateSchema>;
+
+export const tagScanSchema = z.object({
+  action: z.literal('scan'),
+  code: z.string().trim().toUpperCase().regex(TAG_CODE, 'This tag code is not valid'),
+  location_id: z.coerce.number().int().positive().optional().nullable(),
+  location_detail: optionalText(120, 'Where you found it'),
+  message: text(5, 500, 'Message'),
+  finder_name: optionalText(80, 'Your name'),
+  finder_contact: optionalText(120, 'How to reach you'),
+}).merge(botFields).superRefine((d, ctx) => {
+  if (!d.location_id && !d.location_detail) {
+    ctx.addIssue({ code: 'custom', path: ['location_id'], message: 'Say where you found it' });
+  }
+});
+export type TagScanInput = z.infer<typeof tagScanSchema>;
+
+export const tagManageSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('view'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN) }),
+  z.object({
+    action: z.literal('update'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN),
+    ...tagFields, is_active: z.boolean(),
+  }),
+  z.object({ action: z.literal('delete'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN) }),
+]).superRefine((d, ctx) => { if (d.action === 'update') checkTagText(d, ctx); });
+export type TagManageInput = z.infer<typeof tagManageSchema>;
 
 export { CLAIM_REF };
 

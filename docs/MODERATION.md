@@ -9,6 +9,19 @@ For everyone on the team: the main administrator and moderators.
 - [ ] **Flagged**: check reported or auto-hidden posts. Restore, edit or reject them.
 - [ ] Reply to anyone who emailed or messaged the team.
 
+## Instant matches and alerts
+
+- The hub matches lost and found posts by category, place, date, colour, brand and description. Nobody needs to do anything for it to work.
+- When you approve a found item, owners of similar approved lost posts who asked for alerts get one email each. Approve real found items quickly: that email is often how things get back to their owners.
+- If alerts arrive for poor matches, raise **Settings → match_alert_min_score** (default 60; same category is 40 points, same place 20).
+
+## QR tags and posters
+
+- Students make QR tags themselves at `/tags`. Tags are not pre-approved, but phone numbers and emails are blocked from the name and note.
+- **Dashboard → QR tags** lists every tag. The main administrator can switch off a tag with an abusive name or note.
+- A finder's message goes only to the tag owner by email. You do not need to act on tag scans.
+- **Dashboard → Posters** prints an A4 "Found something? Scan here" poster for each place. Put them up only where the place allows notices.
+
 ## Approving a post
 
 Approve when:

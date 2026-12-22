@@ -123,3 +123,63 @@ describe('text helpers', () => {
     expect(whatsappShareText('found', 'Blue bag', 'Library', 'https://x/item/LF-1')).toBe('FOUND: Blue bag at Library. Can you help? https://x/item/LF-1');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Instant matches: same numbers as the SQL test (phone 110, alert 120)
+// ---------------------------------------------------------------------------
+import { MATCH_ALERT_SCORE, MATCH_SHOW_SCORE, matchScore, matchWords } from '../supabase/functions/_shared/logic';
+import { tagCreateSchema, tagManageSchema, tagScanSchema } from '../supabase/functions/_shared/schemas';
+
+describe('instant matches', () => {
+  const foundPhone = { category_id: 1, location_id: 1, colour: 'black', brand: 'Tecno Spark', occurred_on: '2026-12-20',
+    words: matchWords('Black Tecno phone Found a black Tecno phone in a clear case on the library steps. black Tecno Spark') };
+  const typedLost = { category_id: 1, location_id: 1, colour: 'black', brand: '', occurred_on: '2026-12-19', words: matchWords('tecno phone clear case black') };
+
+  it('scores a live lost search against a found phone the same as the database', () => {
+    expect(matchScore('lost', typedLost, foundPhone)).toBe(110);
+  });
+  it('scores the alert for the full lost post the same as the database', () => {
+    const lostPost = { category_id: 1, location_id: 1, colour: 'Black', brand: 'Tecno', occurred_on: '2026-12-19',
+      words: matchWords('Black Tecno phone Lost my black Tecno Spark phone with a clear case near the library. Black Tecno') };
+    expect(matchScore('found', foundPhone, lostPost)).toBe(120);
+    expect(matchScore('found', foundPhone, lostPost)).toBeGreaterThanOrEqual(MATCH_ALERT_SCORE);
+  });
+  it('does not match unrelated items', () => {
+    const bottle = { category_id: 13, location_id: 8, colour: 'grey', brand: null, occurred_on: '2026-12-20', words: matchWords('Grey water bottle') };
+    expect(matchScore('lost', typedLost, bottle)).toBeLessThan(MATCH_SHOW_SCORE);
+  });
+  it('marks down a found item dated well before the loss', () => {
+    const early = { ...foundPhone, occurred_on: '2026-12-10' };
+    expect(matchScore('lost', typedLost, early)).toBeLessThan(matchScore('lost', typedLost, foundPhone));
+  });
+  it('ignores common words', () => {
+    expect(matchWords('I lost the phone near the library this morning')).toEqual(['phone', 'library']);
+  });
+});
+
+describe('QR tags', () => {
+  const bot = { turnstileToken: 'ok', deviceId: 'device-12345' };
+  it('creates a tag with a name and email', () => {
+    const r = tagCreateSchema.safeParse({ action: 'create', label: 'Casio calculator', note: 'Library desk please', owner_name: 'Aisha', owner_email: 'A@Example.com', consent: true, ...bot });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.owner_email).toBe('a@example.com');
+  });
+  it('keeps phone numbers out of the public note', () => {
+    const r = tagCreateSchema.safeParse({ action: 'create', label: 'Calculator', note: 'Call me 0803 123 4567', owner_name: 'Aisha', owner_email: 'a@example.com', consent: true, ...bot });
+    expect(r.success).toBe(false);
+  });
+  it('needs a place and a message when a finder scans', () => {
+    const r = tagScanSchema.safeParse({ action: 'scan', code: 'tg-k7m3qx', message: 'hi', ...bot });
+    expect(r.success).toBe(false);
+    const ok = tagScanSchema.safeParse({ action: 'scan', code: 'tg-k7m3qx', location_id: 1, message: 'Left at the library desk', ...bot });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.code).toBe('TG-K7M3QX');
+  });
+  it('rejects codes with confusing letters', () => {
+    expect(tagScanSchema.safeParse({ action: 'scan', code: 'TG-O0I1L2', location_id: 1, message: 'Found it here', ...bot }).success).toBe(false);
+  });
+  it('checks the private link format when managing', () => {
+    expect(tagManageSchema.safeParse({ action: 'view', code: 'TG-K7M3QX', token: 'short' }).success).toBe(false);
+    expect(tagManageSchema.safeParse({ action: 'view', code: 'TG-K7M3QX', token: 'a'.repeat(43) }).success).toBe(true);
+  });
+});

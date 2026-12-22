@@ -18,3 +18,7 @@
 | Pages show 404 when refreshed | The host isn't sending all routes to `index.html` | Netlify uses `netlify.toml` and `public/_redirects`; Vercel uses `vercel.json`. Make sure they were uploaded. |
 | Changes don't appear after a new deploy | The phone is showing the saved offline copy | The site updates itself on the next visit. Close the tab and open it again, or pull down to refresh twice. |
 | The site doesn't work offline | It hasn't been opened online yet on that phone, or the browser is in private mode | Open the site once with a connection and wait for it to load fully. Private windows don't keep offline copies. |
+| Nobody gets match alert emails | The lost post owner left no email or unticked alerts, the lost post isn't approved yet, or the match score is below the level in Settings | Check **Email log** for `match_alert` entries. Lower `match_alert_min_score` a little if real matches are missed. |
+| Scanning a QR tag says it does not exist | The owner deleted the tag, or the sticker was printed from a different site address | Tags are tied to the address the sticker was printed from. Reprint stickers after moving to a new domain. |
+| The "Share" button doesn't appear on the ticket or status card | The browser can't share files (most computers, some older phones) | Use **Save image**, then share the picture from the gallery. |
+| Posters or stickers print too small or too large | The print settings scale the page | Print at 100% / "Actual size", not "Fit to page". |

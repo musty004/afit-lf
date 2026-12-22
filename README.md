@@ -2,7 +2,7 @@
 
 A mobile-first web app where students, staff and visitors at AFIT can report lost and found items, search what has been handed in, and get items back safely. No public accounts: people post with a few details and manage their post with a private link.
 
-> A student-led platform developed in partnership with AFIT News. This platform is not an official AFIT administrative system unless formally approved. It does not use the AFIT crest, seal or official logo anywhere.
+> A student project, designed and built by Muhammadmustapha Yusuf. This platform is not an official AFIT administrative system unless formally approved. It does not use the AFIT crest, seal or official logo anywhere.
 
 ## What it does
 
@@ -22,7 +22,7 @@ A mobile-first web app where students, staff and visitors at AFIT can report los
 - Manage categories, campus locations, team members, settings, and see the email and audit logs
 - Export posts as CSV (public fields only)
 
-Two roles: the **main administrator** (everything) and **AFIT News moderators** (moderation, claims, handovers if allowed, stats).
+Two roles: the **main administrator** (everything) and **moderators** (moderation, claims, handovers if allowed, stats).
 
 ## How fraud and spam are kept down without logins
 
@@ -36,6 +36,12 @@ Two roles: the **main administrator** (everything) and **AFIT News moderators** 
 - Posts expire after 60 days unless renewed
 - Private links are 43 random characters; only a salted SHA-256 hash is stored
 - Every team action is written to the audit log
+
+## Look, offline use and images
+
+- **Dark mode first.** The site opens in dark mode. The sun and moon button in the header switches to light mode, and the choice is remembered on that phone.
+- **Works offline.** After the first visit, the site is saved on the phone. Without a connection, people can still open the site and every item they have already viewed, with its photos. Posting and claiming need a connection, and a banner says so. On Android, people can also install it like an app (menu → "Install the app on this phone").
+- **Images.** Posts without a photo show a drawing of their category, labelled "Illustration, no photo yet". In demo mode the sample posts use these drawings as photos, labelled "Sample image". The drawings are in `public/demo/`.
 
 ## Technology
 

@@ -16,3 +16,5 @@
 | Someone lost their private link | Links can't be recovered because only a hash is stored | Find the post by reference code in the dashboard and make the change for them, after checking it's really them (ask for details only they would know). |
 | Posts never expire | The daily job isn't scheduled | Set up step 10 of the setup. Test it by sending the request once by hand. |
 | Pages show 404 when refreshed | The host isn't sending all routes to `index.html` | Netlify uses `netlify.toml` and `public/_redirects`; Vercel uses `vercel.json`. Make sure they were uploaded. |
+| Changes don't appear after a new deploy | The phone is showing the saved offline copy | The site updates itself on the next visit. Close the tab and open it again, or pull down to refresh twice. |
+| The site doesn't work offline | It hasn't been opened online yet on that phone, or the browser is in private mode | Open the site once with a connection and wait for it to load fully. Private windows don't keep offline copies. |

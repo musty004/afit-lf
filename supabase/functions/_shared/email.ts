@@ -19,7 +19,7 @@ function layout(heading: string, paragraphs: string[], button?: { label: string;
 <div style="background:#ffffff;border-radius:12px;padding:24px;border:1px solid #e2e7ef">
 <h1 style="font-size:20px;margin:0 0 14px">${escapeHtml(heading)}</h1>${body}${btn}
 </div>
-<p style="font-size:12px;color:#5b6577;line-height:1.5;margin-top:16px">A student-led platform developed in partnership with AFIT News. It is not an official AFIT administrative system. Never pay anyone to get your item back. Report suspicious messages on the site.</p>
+<p style="font-size:12px;color:#5b6577;line-height:1.5;margin-top:16px">A student project built by Muhammadmustapha Yusuf. It is not an official AFIT administrative system unless formally approved.</p>
 </div></body></html>`;
 }
 

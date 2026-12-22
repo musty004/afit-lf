@@ -55,7 +55,7 @@ create table public.locations (
 );
 
 -- ---------------------------------------------------------------------------
--- Staff (admins and AFIT News moderators). Public users have no accounts.
+-- Staff (admins and moderators). Public users have no accounts.
 -- ---------------------------------------------------------------------------
 create table public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade,

@@ -139,7 +139,7 @@ Open your site in a private browser window and:
 - [ ] Open the private link, edit and close a post.
 - [ ] Check **Email log** for sent emails, and **Audit log** for your actions.
 - [ ] In **Settings**, set the real contact email and WhatsApp number, and the safe handover places.
-- [ ] In **Locations**, replace the starter list with the places agreed with AFIT News.
+- [ ] In **Locations**, replace the starter list with real, well-known places on campus.
 
 ## Local development
 

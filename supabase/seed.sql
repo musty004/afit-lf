@@ -1,4 +1,4 @@
--- Starter data. Replace the locations with the list agreed with AFIT News.
+-- Starter data. Replace the locations with real, well-known places on campus.
 insert into public.categories (name, slug, is_sensitive, sort_order) values
   ('Phone', 'phone', false, 1),
   ('Laptop or tablet', 'laptop', false, 2),

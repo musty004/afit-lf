@@ -1,6 +1,6 @@
 # Moderation and privacy checklist
 
-For everyone on the team: the main administrator and AFIT News moderators.
+For everyone on the team: the main administrator and moderators.
 
 ## Every day (about 10 minutes)
 
@@ -52,6 +52,6 @@ Use **Edit public text** to remove small mistakes or personal details instead of
 - Turn off a moderator's access (**Team**) as soon as they leave.
 - Check the **Audit log** weekly.
 - Check the **Email log** if people say they got no email.
-- Keep the **Locations** list agreed with AFIT News, and the contact details in **Settings** up to date.
-- Review the privacy notice (Safety and privacy page) with AFIT News before launch and whenever the process changes.
+- Keep the **Locations** list accurate, and the contact details in **Settings** up to date.
+- Review the privacy notice (Safety and privacy page) before launch and whenever the process changes.
 - If the platform is ever made official, get the school's approval before adding any AFIT branding.

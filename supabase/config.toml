@@ -1,0 +1,29 @@
+# Supabase CLI settings for the Edge Functions. Public functions check Turnstile and
+# rate limits themselves; staff functions check the signed-in user themselves.
+[functions.submit-report]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.submit-claim]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.flag-report]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.manage-report]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.admin-action]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.admin-users]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.cron-daily]
+verify_jwt = false
+import_map = "./functions/deno.json"

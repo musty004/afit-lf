@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-ink: #12223b;
+  --color-ink-soft: #3d4a60;
+  --color-muted: #5b6577;
+  --color-line: #dde3ec;
+  --color-paper: #f4f6f9;
+  --color-brand: #1d4f91;
+  --color-brand-dark: #153b6e;
+  --color-brand-soft: #e7eef8;
+  --color-signal: #e8962e;
+  --color-lost: #9a4a07;
+  --color-lost-soft: #fdf0dd;
+  --color-found: #14653a;
+  --color-found-soft: #dcf3e5;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-paper text-ink antialiased; }
+  :focus-visible { outline: 3px solid var(--color-signal); outline-offset: 2px; border-radius: 4px; }
+  dialog::backdrop { background: rgb(18 34 59 / 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

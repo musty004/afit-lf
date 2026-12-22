@@ -1,0 +1,198 @@
+// Validation shared by the website (zod from npm) and the Edge Functions (zod via deno.json).
+import { z } from 'zod';
+import {
+  ALLOWED_IMAGE_TYPES, CLAIM_REF, CONTACT_METHODS, FLAG_REASONS, ID_TYPES, MANAGE_TOKEN, MAX_IMAGE_BYTES,
+  MAX_PHOTOS, OCCURRED_TIMES, REPORT_REF, cleanText, looksLikeContactInfo, normalisePhone,
+} from './logic.ts';
+
+const text = (min: number, max: number, label: string) =>
+  z.string({ required_error: `${label} is required` })
+    .transform(cleanText)
+    .pipe(z.string()
+      .min(min, min > 1 ? `${label} must be at least ${min} characters` : `${label} is required`)
+      .max(max, `${label} must be ${max} characters or fewer`));
+
+const optionalText = (max: number, label: string) =>
+  z.string().transform(cleanText)
+    .pipe(z.string().max(max, `${label} must be ${max} characters or fewer`))
+    .optional().or(z.literal('').transform(() => undefined));
+
+const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(120)
+  .optional().or(z.literal('').transform(() => undefined));
+
+const phone = z.string().trim().transform(normalisePhone)
+  .pipe(z.string().regex(/^\+?[0-9]{7,15}$/, 'Enter a valid phone number, for example 0803 123 4567'))
+  .optional().or(z.literal('').transform(() => undefined));
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date').refine((d) => {
+  const day = new Date(d + 'T00:00:00Z');
+  if (Number.isNaN(day.getTime())) return false;
+  const tomorrow = new Date(Date.now() + 36 * 60 * 60 * 1000);
+  const yearAgo = new Date(Date.now() - 366 * 24 * 60 * 60 * 1000);
+  return day <= tomorrow && day >= yearAgo;
+}, 'Choose a date within the last year, not in the future');
+
+export const photoMetaSchema = z.object({
+  type: z.enum(ALLOWED_IMAGE_TYPES, { errorMap: () => ({ message: 'Photos must be JPEG, PNG or WebP' }) }),
+  size: z.number().int().positive().max(MAX_IMAGE_BYTES, 'Each photo must be 5 MB or smaller'),
+});
+
+/** Bot-protection fields sent with every public form. */
+export const botFields = z.object({
+  turnstileToken: z.string().min(1, 'Please complete the security check').max(4096),
+  deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, 'Invalid device'),
+  website: z.string().max(200).optional(), // honeypot: real people leave it empty
+});
+
+const contactFields = {
+  contact_name: text(2, 80, 'Your name'),
+  contact_email: email,
+  contact_phone: phone,
+  preferred_contact: z.enum(CONTACT_METHODS).default('email'),
+};
+
+function checkContact(
+  d: { contact_email?: string; contact_phone?: string; preferred_contact: string },
+  ctx: z.RefinementCtx,
+) {
+  if (!d.contact_email && !d.contact_phone) {
+    ctx.addIssue({ code: 'custom', path: ['contact_email'], message: 'Give an email address or a phone number' });
+  }
+  if (d.preferred_contact === 'email' && !d.contact_email) {
+    ctx.addIssue({ code: 'custom', path: ['contact_email'], message: 'Add your email, or choose phone or WhatsApp' });
+  }
+  if ((d.preferred_contact === 'phone' || d.preferred_contact === 'whatsapp') && !d.contact_phone) {
+    ctx.addIssue({ code: 'custom', path: ['contact_phone'], message: 'Add your phone number, or choose email' });
+  }
+}
+
+export const reportFieldsSchema = z.object({
+  kind: z.enum(['lost', 'found']),
+  title: text(3, 80, 'Item name'),
+  category_id: z.coerce.number().int().positive('Choose a category'),
+  description: text(20, 1000, 'Description'),
+  colour: optionalText(40, 'Colour'),
+  brand: optionalText(60, 'Brand or model'),
+  location_id: z.coerce.number().int().positive().optional().nullable(),
+  location_detail: optionalText(120, 'Location detail'),
+  occurred_on: isoDate,
+  occurred_time: z.enum(OCCURRED_TIMES).default('unknown'),
+  private_details: optionalText(1000, 'Private details'),
+  hidden_detail: optionalText(300, 'Hidden detail'),
+  ...contactFields,
+});
+
+export const reportInputSchema = reportFieldsSchema.extend({
+  consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
+  photos: z.array(photoMetaSchema).max(MAX_PHOTOS, `Add up to ${MAX_PHOTOS} photos`).default([]),
+}).merge(botFields).superRefine((d, ctx) => {
+  checkContact(d, ctx);
+  if (!d.location_id && !d.location_detail) {
+    ctx.addIssue({ code: 'custom', path: ['location_id'], message: 'Choose where it happened' });
+  }
+  if (d.kind === 'found' && (!d.hidden_detail || d.hidden_detail.length < 3)) {
+    ctx.addIssue({ code: 'custom', path: ['hidden_detail'], message: 'Add one private detail only the owner would know' });
+  }
+  if (looksLikeContactInfo(d.description) || looksLikeContactInfo(d.title)) {
+    ctx.addIssue({ code: 'custom', path: ['description'], message: 'Remove phone numbers and emails from the public description. Use the contact fields instead.' });
+  }
+});
+export type ReportInput = z.infer<typeof reportInputSchema>;
+
+export const claimInputSchema = z.object({
+  report_ref: z.string().trim().toUpperCase().regex(REPORT_REF, 'Invalid reference code'),
+  claimant_name: text(2, 80, 'Your name'),
+  claimant_email: email,
+  claimant_phone: phone,
+  preferred_contact: z.enum(CONTACT_METHODS).default('email'),
+  description: text(20, 1000, 'Description'),
+  hidden_answer: optionalText(300, 'Answer'),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
+}).merge(botFields).superRefine((d, ctx) => {
+  checkContact({ contact_email: d.claimant_email, contact_phone: d.claimant_phone, preferred_contact: d.preferred_contact }, ctx);
+});
+export type ClaimInput = z.infer<typeof claimInputSchema>;
+
+export const flagInputSchema = z.object({
+  report_ref: z.string().trim().toUpperCase().regex(REPORT_REF, 'Invalid reference code'),
+  reason: z.enum(FLAG_REASONS),
+  details: optionalText(300, 'Details'),
+}).merge(botFields);
+export type FlagInput = z.infer<typeof flagInputSchema>;
+
+/** Fields a reporter may change from their private link. */
+export const reportEditSchema = reportFieldsSchema.omit({ kind: true }).partial();
+export type ReportEdit = z.infer<typeof reportEditSchema>;
+
+export const manageInputSchema = z.object({
+  ref: z.string().trim().toUpperCase().regex(REPORT_REF, 'Invalid reference code'),
+  token: z.string().regex(MANAGE_TOKEN, 'This private link is not valid'),
+  action: z.enum(['view', 'update', 'close', 'renew']),
+  data: reportEditSchema.optional(),
+});
+export type ManageInput = z.infer<typeof manageInputSchema>;
+
+const uuid = z.string().uuid();
+
+export const adminActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('approve_report'), reportId: uuid }),
+  z.object({ action: z.literal('reject_report'), reportId: uuid, reason: text(5, 500, 'Reason') }),
+  z.object({ action: z.literal('hide_report'), reportId: uuid, reason: optionalText(300, 'Reason') }),
+  z.object({ action: z.literal('restore_report'), reportId: uuid }),
+  z.object({ action: z.literal('close_report'), reportId: uuid, reason: optionalText(300, 'Reason') }),
+  z.object({ action: z.literal('delete_report'), reportId: uuid }),
+  z.object({
+    action: z.literal('edit_report'), reportId: uuid,
+    fields: reportFieldsSchema.pick({ title: true, description: true, colour: true, brand: true, location_detail: true }).partial(),
+  }),
+  z.object({ action: z.literal('mark_under_review'), reportId: uuid }),
+  z.object({
+    action: z.literal('decide_claim'), claimId: uuid,
+    decision: z.enum(['approve', 'reject', 'request_info']),
+    message: optionalText(500, 'Message'),
+    note: optionalText(1000, 'Internal note'),
+  }),
+  z.object({
+    action: z.literal('record_handover'), reportId: uuid, claimId: uuid.optional().nullable(),
+    handed_to_name: text(2, 80, 'Name'),
+    id_checked: z.literal(true, { errorMap: () => ({ message: 'You must check their ID before handing over' }) }),
+    id_type: z.enum(ID_TYPES),
+    place: text(2, 120, 'Place'),
+    handed_over_at: z.string().datetime({ offset: true }),
+    notes: optionalText(500, 'Notes'),
+  }),
+  z.object({ action: z.literal('resolve_flags'), reportId: uuid }),
+]);
+export type AdminAction = z.infer<typeof adminActionSchema>;
+
+export const adminUserSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('list') }),
+  z.object({
+    action: z.literal('invite'),
+    email: z.string().trim().toLowerCase().email(),
+    full_name: text(2, 80, 'Name'),
+    role: z.enum(['admin', 'moderator']),
+    can_record_handover: z.boolean().default(true),
+  }),
+  z.object({
+    action: z.literal('update'),
+    user_id: uuid,
+    role: z.enum(['admin', 'moderator']).optional(),
+    is_active: z.boolean().optional(),
+    can_record_handover: z.boolean().optional(),
+    notify_new_reports: z.boolean().optional(),
+  }),
+]);
+export type AdminUserAction = z.infer<typeof adminUserSchema>;
+
+export { CLAIM_REF };
+
+/** Turns zod issues into { field: message } for forms. */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.join('.') || '_form';
+    if (!out[key]) out[key] = issue.message;
+  }
+  return out;
+}

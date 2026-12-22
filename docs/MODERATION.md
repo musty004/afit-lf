@@ -1,0 +1,57 @@
+# Moderation and privacy checklist
+
+For everyone on the team: the main administrator and AFIT News moderators.
+
+## Every day (about 10 minutes)
+
+- [ ] **Posts → To review**: approve or reject every new post.
+- [ ] **Claims**: decide every claim waiting for a decision.
+- [ ] **Flagged**: check reported or auto-hidden posts. Restore, edit or reject them.
+- [ ] Reply to anyone who emailed or messaged the team.
+
+## Approving a post
+
+Approve when:
+- It is a real lost or found item on or around campus.
+- The public text has no phone numbers, emails, ID numbers, account numbers or full names of other people.
+- Photos don't show ID numbers, card numbers, faces of other people, or anything personal. If they do, reject and ask for a new photo, or approve and let the category hide it.
+- For found items, a hidden detail has been given.
+
+Reject, with a short reason, when it is fake, offensive, a duplicate, an advert, or not a lost or found item. The person gets your reason by email and can fix the post.
+
+Use **Edit public text** to remove small mistakes or personal details instead of rejecting.
+
+## Checking a claim
+
+- Compare **their answer** with **the finder's hidden detail** side by side. It should clearly match.
+- A vague answer ("it's black", "it's mine") is not enough. Use **Ask for more** with a question only the owner could answer.
+- If two people claim the same item, ask both for more detail. Approve only one.
+- When you approve, both people are emailed each other's name and preferred contact, and the safe handover places.
+- Never tell a claimant what the hidden detail is.
+
+## Handovers
+
+- Handovers happen in person, in a busy public place on campus (the places in **Settings**).
+- The person collecting must show a student or staff ID, and the name must match.
+- **Never write down ID numbers**, card numbers or account numbers. The dashboard only records the type of ID.
+- Record every handover in the dashboard straight away, so the post shows "Returned".
+- Found ID cards and bank cards are never shown publicly. Keep them safely and hand them over the same way.
+
+## Privacy rules
+
+- Contact details are for arranging a handover only. Don't save them in your phone, share them, or use them for anything else.
+- Don't screenshot or forward the dashboard.
+- Never ask anyone for money, passwords, PINs or bank details, and warn people who report such requests.
+- If someone asks for their data to be corrected or deleted, do it within 7 days: edit the post, or close and ask the main administrator to delete it.
+- Personal details are deleted automatically after the retention period (default 180 days after a post ends).
+- If you think data has leaked (for example a shared password or an exposed key), tell the main administrator immediately.
+
+## For the main administrator
+
+- Give each moderator their own account. Never share passwords.
+- Turn off a moderator's access (**Team**) as soon as they leave.
+- Check the **Audit log** weekly.
+- Check the **Email log** if people say they got no email.
+- Keep the **Locations** list agreed with AFIT News, and the contact details in **Settings** up to date.
+- Review the privacy notice (Safety and privacy page) with AFIT News before launch and whenever the process changes.
+- If the platform is ever made official, get the school's approval before adding any AFIT branding.

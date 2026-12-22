@@ -1,0 +1,16 @@
+-- Optional: schedule the daily job from inside Supabase with pg_cron and pg_net.
+-- 1. Database > Extensions: turn on pg_cron and pg_net.
+-- 2. Replace YOUR-PROJECT-REF and YOUR-CRON-SECRET, then run this once in the SQL Editor.
+-- Runs at 03:00 Nigeria time (02:00 UTC) every day.
+select cron.schedule(
+  'lost-found-daily',
+  '0 2 * * *',
+  $$
+  select net.http_post(
+    url := 'https://YOUR-PROJECT-REF.supabase.co/functions/v1/cron-daily',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'YOUR-CRON-SECRET'),
+    body := '{}'::jsonb
+  );
+  $$
+);
+-- To stop it later: select cron.unschedule('lost-found-daily');

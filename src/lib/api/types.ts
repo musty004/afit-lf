@@ -1,5 +1,10 @@
 import type { ClaimStatus, ContactMethod, FlagReason, IdType, LfStatus, OccurredTime } from '@shared/logic.ts';
-import type { AdminAction } from '@shared/schemas.ts';
+import type { AdminAction, ISSUE_CATEGORIES, ISSUE_STATUSES, ISSUE_URGENCIES, IssueAdminAction, STAFF_ROLES } from '@shared/schemas.ts';
+
+export type StaffRole = typeof STAFF_ROLES[number];
+export type IssueStatus = typeof ISSUE_STATUSES[number];
+export type IssueCategory = typeof ISSUE_CATEGORIES[number];
+export type IssueUrgency = typeof ISSUE_URGENCIES[number];
 
 export type Kind = 'lost' | 'found';
 
@@ -16,34 +21,63 @@ export interface PublicReport {
   location_id: number | null; location: string | null; location_detail: string | null;
   occurred_on: string; occurred_time: OccurredTime | null;
   approved_at: string | null; expires_at: string | null; returned_at: string | null; created_at: string;
-  photos: string[];
+  photos: string[]; updated_at?: string;
 }
 
 /** What a listing card needs. Match results carry these fields too. */
 export type CardItem = Pick<PublicReport, 'id' | 'ref_code' | 'kind' | 'status' | 'title' | 'category_slug' | 'location' | 'location_detail' | 'occurred_on' | 'photos'>;
 
 export interface MatchQuery {
-  kind: Kind; category_id?: number | null; location_id?: number | null; colour?: string; brand?: string;
+  kind: Kind; same_kind?: boolean; category_id?: number | null; location_id?: number | null; colour?: string; brand?: string;
   occurred_on?: string; text?: string; exclude_ref?: string;
 }
 export type MatchItem = CardItem & { category: string; score: number };
 
 export interface TagPublic { code: string; is_active: boolean; label: string | null; note: string | null }
-export interface TagCreateValues { label: string; note: string; owner_name: string; owner_email: string; consent: boolean; website: string }
+export interface TagCreateValues { label: string; note: string; category_id: number | ''; owner_name: string; owner_email: string; consent: boolean; website: string }
 export interface TagScanValues {
   code: string; location_id: number | ''; location_detail: string; message: string; finder_name: string; finder_contact: string; website: string;
 }
 export interface TagView {
   code: string; label: string; note: string | null; is_active: boolean; owner_name: string | null;
   scan_count: number; last_scanned_at: string | null; created_at: string;
+  category_id: number | null; recovered_count: number; recovered_at: string | null;
   scans: { created_at: string; place: string | null; message: string | null; finder_name: string | null; finder_contact: string | null }[];
 }
 export interface AdminTag { id: string; code: string; label: string; owner_name: string | null; owner_email: string | null; is_active: boolean; scan_count: number; last_scanned_at: string | null; created_at: string }
 
 export interface ListFilters {
   kind?: Kind; category_id?: number; location_id?: number; q?: string;
-  status?: 'active' | 'returned' | 'all'; from?: string; page?: number; pageSize?: number;
+  /** active: open posts. claimed: someone has claimed it. returned: back with its owner. all: everything public. */
+  status?: 'active' | 'claimed' | 'returned' | 'all'; from?: string; page?: number; pageSize?: number;
+  sort?: 'newest' | 'updated' | 'oldest';
+  /** Only posts in a strong lost/found match. */
+  matched?: boolean;
 }
+
+export interface PublicStats { active: number; returned: number; found_total: number; active_locations: number; tag_recoveries: number; resolved: number }
+export interface MatchPair { lost_ref: string; lost_title: string; found_ref: string; found_title: string; category_slug: string; location: string | null; found_photo: string | null; score: number }
+
+export interface PublicIssue {
+  ref_code: string; title: string; category: IssueCategory; location_id: number | null; location: string | null; location_detail: string | null;
+  description: string; urgency: IssueUrgency; status: IssueStatus; created_at: string; updated_at: string; resolved_at: string | null;
+  duplicate_of_ref: string | null;
+}
+export interface IssueUpdate { id?: number; status: IssueStatus | null; note: string | null; created_at: string; is_internal?: boolean; actor_name?: string | null }
+export interface IssueFormValues {
+  title: string; category: IssueCategory | ''; location_id: number | ''; location_detail: string; description: string; urgency: IssueUrgency;
+  anonymous: boolean; contact_name: string; contact_email: string; contact_phone: string; consent: boolean; website: string;
+}
+export interface IssueFilters { status?: 'open' | 'resolved' | 'all'; category?: IssueCategory | ''; location_id?: number | ''; urgency?: IssueUrgency | ''; q?: string }
+export interface AdminIssue extends PublicIssue {
+  id: string; hidden: boolean; assigned_to: string | null; assigned_name: string | null; first_response_at: string | null; closed_at: string | null;
+  private: { anonymous: boolean; contact_name: string | null; contact_email: string | null; contact_phone: string | null } | null;
+}
+export interface AdminIssueDetail extends AdminIssue { updates: IssueUpdate[]; media: { url: string; kind: string }[] }
+export interface TagScanRow { code: string; label: string; created_at: string; place: string | null; message: string | null }
+
+/** Called while files upload: done and total bytes across all files. */
+export type UploadProgress = (done: number, total: number) => void;
 
 export interface ReportFormValues {
   kind: Kind; title: string; category_id: number | ''; description: string; colour: string; brand: string;
@@ -56,6 +90,7 @@ export interface ReportFormValues {
 export interface BotProof { turnstileToken: string; deviceId: string; website?: string }
 
 export interface SubmitReportResult { refCode: string; manageUrl: string | null; photoErrors: number }
+export interface SubmitIssueResult { refCode: string; uploadErrors: number }
 
 export interface ClaimFormValues {
   report_ref: string; claimant_name: string; claimant_email: string; claimant_phone: string;
@@ -77,7 +112,7 @@ export interface ManageView {
 // Staff
 // ---------------------------------------------------------------------------
 export interface StaffMember {
-  user_id: string; full_name: string; email: string; role: 'admin' | 'moderator';
+  user_id: string; full_name: string; email: string; role: StaffRole;
   can_record_handover: boolean; notify_new_reports: boolean; is_active: boolean; created_at: string;
 }
 
@@ -122,6 +157,12 @@ export interface DashboardStats {
   weekly: { week: string; reported: number; returned: number }[];
   pending_claims: number; open_flags: number; expiring_soon: number;
   avg_days_to_return: number | null; returned_total: number;
+  approval_rate: number | null; handovers_total: number; tags_total: number; tag_scans_week: number; tag_recoveries: number; strong_matches: number;
+  issues: {
+    enabled: boolean; open: number; critical_open: number; new: number; resolved: number;
+    avg_hours_to_first_response: number | null; avg_days_to_resolve: number | null;
+    by_category: { name: string; count: number }[]; by_location: { name: string; count: number }[];
+  };
 }
 
 export interface AuditEntry { id: number; actor_email: string | null; action: string; entity: string; entity_id: string | null; details: Record<string, unknown>; created_at: string }
@@ -145,11 +186,17 @@ export interface AdminApi {
   listSettings(): Promise<SettingRow[]>;
   saveSetting(key: string, value: unknown): Promise<void>;
   listStaff(): Promise<StaffMember[]>;
-  inviteStaff(v: { email: string; full_name: string; role: 'admin' | 'moderator'; can_record_handover: boolean }): Promise<void>;
-  updateStaff(v: { user_id: string; role?: 'admin' | 'moderator'; is_active?: boolean; can_record_handover?: boolean; notify_new_reports?: boolean }): Promise<void>;
+  inviteStaff(v: { email: string; full_name: string; role: StaffRole; can_record_handover: boolean }): Promise<void>;
+  updateStaff(v: { user_id: string; role?: StaffRole; is_active?: boolean; can_record_handover?: boolean; notify_new_reports?: boolean }): Promise<void>;
   listAudit(page: number): Promise<AuditEntry[]>;
   listEmails(): Promise<EmailLogEntry[]>;
   listTags(): Promise<AdminTag[]>;
+  listTagScans(): Promise<TagScanRow[]>;
+  listIssues(f: IssueFilters & { hidden?: boolean }): Promise<AdminIssue[]>;
+  getIssue(id: string): Promise<AdminIssueDetail>;
+  issueAction(a: IssueAdminAction): Promise<void>;
+  addIssueEvidence(id: string, files: File[]): Promise<void>;
+  listAssignable(): Promise<StaffMember[]>;
   setTagActive(id: string, active: boolean): Promise<void>;
 }
 
@@ -167,8 +214,12 @@ export interface Api {
   getConfig(): Promise<PublicConfig>;
   listReports(f: ListFilters): Promise<{ items: PublicReport[]; total: number }>;
   getReport(ref: string): Promise<PublicReport | null>;
-  getStats(): Promise<{ active: number; returned: number }>;
-  submitReport(v: ReportFormValues, photos: Blob[], proof: BotProof): Promise<SubmitReportResult>;
+  getStats(): Promise<PublicStats>;
+  submitReport(v: ReportFormValues, photos: Blob[], proof: BotProof, onProgress?: UploadProgress): Promise<SubmitReportResult>;
+  getMatchPairs(limit?: number): Promise<MatchPair[]>;
+  listIssues(f: IssueFilters): Promise<PublicIssue[]>;
+  getIssue(ref: string): Promise<{ issue: PublicIssue; updates: IssueUpdate[] } | null>;
+  submitIssue(v: IssueFormValues, files: File[], proof: BotProof, onProgress?: UploadProgress): Promise<SubmitIssueResult>;
   submitClaim(v: ClaimFormValues, proof: BotProof): Promise<{ refCode: string }>;
   flagReport(ref: string, reason: FlagReason, details: string, proof: BotProof): Promise<void>;
   manage(ref: string, token: string, action: 'view' | 'update' | 'close' | 'renew', data?: Record<string, unknown>): Promise<ManageView>;
@@ -177,8 +228,8 @@ export interface Api {
   getTag(code: string): Promise<TagPublic | null>;
   createTag(v: TagCreateValues, proof: BotProof): Promise<{ code: string; manageUrl: string | null }>;
   scanTag(v: TagScanValues, proof: BotProof): Promise<void>;
-  manageTag(code: string, token: string, action: 'view' | 'delete'): Promise<TagView | { deleted: true }>;
-  updateTag(code: string, token: string, v: { label: string; note: string; is_active: boolean }): Promise<TagView>;
+  manageTag(code: string, token: string, action: 'view' | 'delete' | 'recovered'): Promise<TagView | { deleted: true }>;
+  updateTag(code: string, token: string, v: { label: string; note: string; is_active: boolean; category_id: number | null }): Promise<TagView>;
   auth: AuthApi;
   admin: AdminApi;
 }

@@ -265,8 +265,7 @@ export async function drawShareCard(d: ShareCardData): Promise<Blob> {
 // ---------------------------------------------------------------------------
 // QR tag sticker (600 × 780, prints at about 5 cm wide).
 // ---------------------------------------------------------------------------
-/** target: where the QR points. Defaults to the tag's scan page. */
-export async function drawSticker(code: string, target = `${location.origin}/t/${code}`): Promise<Blob> {
+async function renderSticker(code: string, target: string): Promise<HTMLCanvasElement> {
   await fontsReady();
   const { el, ctx } = canvas(600, 780);
   ctx.fillStyle = '#ffffff';
@@ -283,5 +282,53 @@ export async function drawSticker(code: string, target = `${location.origin}/t/$
   font(ctx, 400, 24); text(ctx, 'It goes back to its owner through', 300, 640, '#33425a', 'center');
   font(ctx, 800, 32); text(ctx, 'AFIT Lost & Found Hub', 300, 684, C.night, 'center');
   font(ctx, 600, 28, true); text(ctx, code, 300, 734, '#56647b', 'center');
-  return toBlob(el);
+  return el;
+}
+
+/** target: where the QR points. Defaults to the tag's scan page. */
+export async function drawSticker(code: string, target = `${location.origin}/t/${code}`): Promise<Blob> {
+  return toBlob(await renderSticker(code, target));
+}
+
+// ---------------------------------------------------------------------------
+// A4 PDF sheet of nine stickers, about 5 cm wide each. Written by hand (a JPEG image placed nine
+// times), so no PDF library is needed and it works offline.
+// ---------------------------------------------------------------------------
+export async function drawStickerSheetPdf(code: string): Promise<Blob> {
+  const sticker = await renderSticker(code, `${location.origin}/t/${code}`);
+  const flat = document.createElement('canvas');
+  flat.width = sticker.width; flat.height = sticker.height;
+  const fctx = flat.getContext('2d')!;
+  fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
+  fctx.drawImage(sticker, 0, 0);
+  const jpeg = new Uint8Array(await (await new Promise<Blob>((res, rej) => flat.toBlob((b) => (b ? res(b) : rej(new Error('Could not create the sheet'))), 'image/jpeg', 0.92))).arrayBuffer());
+
+  const pageW = 595.28, pageH = 841.89, mm = 2.8346;
+  const w = 50 * mm, h = w * (flat.height / flat.width), gap = 8 * mm;
+  const x0 = (pageW - (3 * w + 2 * gap)) / 2, top = 18 * mm;
+  let content = '';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const x = x0 + c * (w + gap), y = pageH - top - (r + 1) * h - r * gap;
+    content += `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q\n`;
+  }
+  content += `BT /F1 10 Tf 0.35 0.35 0.35 rg ${x0.toFixed(2)} ${(top / 2).toFixed(2)} Td (Cut along the outline. Clear tape over each sticker keeps it waterproof. Tag ${code}) Tj ET\n`;
+
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const push = (b: Uint8Array | string) => { const bytes = typeof b === 'string' ? enc.encode(b) : b; parts.push(bytes); length += bytes.length; };
+  const obj = (n: number, body: string | (() => void)) => { offsets[n] = length; push(`${n} 0 obj\n`); if (typeof body === 'string') push(body); else body(); push('\nendobj\n'); };
+
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> /Font << /F1 6 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, () => { push(`<< /Type /XObject /Subtype /Image /Width ${flat.width} /Height ${flat.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`); push(jpeg); push('\nendstream'); });
+  obj(5, `<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream`);
+  obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const xref = length;
+  push(`xref\n0 7\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`);
+  push(`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts as BlobPart[], { type: 'application/pdf' });
 }

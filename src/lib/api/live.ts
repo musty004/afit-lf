@@ -6,7 +6,8 @@ import { config } from '../config';
 import {
   ApiError, type AdminApi, type AdminClaim, type AdminReportDetail, type AdminReportRow, type Api, type AuthApi,
   type AuditEntry, type BotProof, type Category, type DashboardStats, type EmailLogEntry, type Handover, type Location,
-  type PublicReport, type SettingRow, type MatchItem, type TagPublic, type AdminTag,
+  type PublicReport, type SettingRow, type MatchItem, type TagPublic, type AdminTag, type PublicStats, type MatchPair,
+  type PublicIssue, type IssueUpdate, type UploadProgress, type AdminIssue, type StaffMember, type TagScanRow,
 } from './types';
 
 let client: SupabaseClient | null = null;
@@ -17,6 +18,33 @@ export function supabase(): SupabaseClient {
 
 function publicPhotoUrl(path: string): string {
   return `${config.supabaseUrl}/storage/v1/object/public/public-photos/${path}`;
+}
+
+/** Uploads one file to a signed upload URL, reporting progress (supabase-js cannot). */
+function uploadSigned(bucket: string, path: string, token: string, file: Blob, onBytes: (sent: number) => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const form = new FormData();
+    form.append('cacheControl', '3600');
+    form.append('', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', `${config.supabaseUrl}/storage/v1/object/upload/sign/${bucket}/${path}?token=${encodeURIComponent(token)}`);
+    xhr.setRequestHeader('apikey', config.supabaseAnonKey);
+    if (config.supabaseAnonKey.startsWith('ey')) xhr.setRequestHeader('Authorization', `Bearer ${config.supabaseAnonKey}`);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.upload.onprogress = (e) => onBytes(e.loaded);
+    xhr.onload = () => { onBytes(file.size); resolve(xhr.status >= 200 && xhr.status < 300); };
+    xhr.onerror = () => resolve(false);
+    xhr.send(form);
+  });
+}
+
+async function uploadAll(bucket: string, uploads: { path: string; token: string }[], files: Blob[], onProgress?: UploadProgress) {
+  const total = files.slice(0, uploads.length).reduce((n, f) => n + f.size, 0);
+  const sent = uploads.map(() => 0);
+  const report = () => onProgress?.(sent.reduce((a, b) => a + b, 0), total);
+  report();
+  const results = await Promise.all(uploads.map((u, i) => uploadSigned(bucket, u.path, u.token, files[i], (n) => { sent[i] = Math.min(n, files[i].size); report(); })));
+  return results.filter((ok) => !ok).length;
 }
 
 async function call<T>(name: string, body: unknown, withAuth = false): Promise<T> {
@@ -43,6 +71,18 @@ async function call<T>(name: string, body: unknown, withAuth = false): Promise<T
 function check<T>(r: { data: T; error: { message: string } | null }): T {
   if (r.error) throw new ApiError(r.error.message);
   return r.data;
+}
+
+// deno-lint-ignore no-explicit-any
+function mapIssue(r: Record<string, any>): AdminIssue {
+  const priv = Array.isArray(r.issue_private) ? r.issue_private[0] : r.issue_private;
+  return {
+    id: r.id, ref_code: r.ref_code, title: r.title, category: r.category, location_id: r.location_id, location: r.locations?.name ?? null,
+    location_detail: r.location_detail, description: r.description, urgency: r.urgency, status: r.status, created_at: r.created_at,
+    updated_at: r.updated_at, resolved_at: r.resolved_at, duplicate_of_ref: r.duplicate?.ref_code ?? null, hidden: r.hidden,
+    assigned_to: r.assigned_to, assigned_name: r.assignee?.full_name ?? null, first_response_at: r.first_response_at, closed_at: r.closed_at,
+    private: priv ?? null,
+  };
 }
 
 function mapPublic(row: Record<string, unknown>): PublicReport {
@@ -190,6 +230,49 @@ const admin: AdminApi = {
       .order('created_at', { ascending: false }).limit(300)) ?? []) as AdminTag[];
   },
   async setTagActive(id, active) { check(await supabase().from('tags').update({ is_active: active }).eq('id', id)); },
+  async listTagScans() {
+    const r = check(await supabase().from('tag_scans').select('created_at, location_detail, message, locations(name), tags(code, label)')
+      .order('created_at', { ascending: false }).limit(100)) as Record<string, any>[];
+    return (r ?? []).map((x) => ({
+      code: x.tags?.code ?? '', label: x.tags?.label ?? '', created_at: x.created_at,
+      place: [x.locations?.name, x.location_detail].filter(Boolean).join(', ') || null, message: x.message,
+    })) as TagScanRow[];
+  },
+  async listIssues(f) {
+    let q = supabase().from('issues').select('*, locations(name), assignee:admins!issues_assigned_to_fkey(full_name), issue_private(anonymous, contact_name, contact_email, contact_phone), duplicate:issues!issues_duplicate_of_fkey(ref_code)');
+    if (f.status === 'open') q = q.not('status', 'in', '(resolved,closed,duplicate)');
+    if (f.status === 'resolved') q = q.in('status', ['resolved', 'closed']);
+    if (f.category) q = q.eq('category', f.category);
+    if (f.location_id) q = q.eq('location_id', f.location_id);
+    if (f.urgency) q = q.eq('urgency', f.urgency);
+    if (f.hidden !== undefined) q = q.eq('hidden', f.hidden);
+    if (f.q?.trim()) {
+      const t = f.q.trim().replace(/[%,()]/g, ' ');
+      q = /^IS-\d{4}$/i.test(t) ? q.eq('ref_code', t.toUpperCase()) : q.or(`title.ilike.%${t}%,description.ilike.%${t}%`);
+    }
+    const rows = check(await q.order('created_at', { ascending: false }).limit(300)) as Record<string, any>[];
+    return (rows ?? []).map(mapIssue);
+  },
+  async getIssue(id) {
+    const row = check(await supabase().from('issues')
+      .select('*, locations(name), assignee:admins!issues_assigned_to_fkey(full_name), issue_private(anonymous, contact_name, contact_email, contact_phone), duplicate:issues!issues_duplicate_of_fkey(ref_code), issue_updates(id, status, note, is_internal, created_at, actor:admins(full_name))')
+      .eq('id', id).single()) as Record<string, any>;
+    const media = await call<{ media: { url: string; kind: string }[] }>('issues', { action: 'media_url', issueId: id }, true).catch(() => ({ media: [] }));
+    const updates = ((row.issue_updates ?? []) as Record<string, any>[])
+      .map((u) => ({ id: u.id, status: u.status, note: u.note, is_internal: u.is_internal, created_at: u.created_at, actor_name: u.actor?.full_name ?? null }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return { ...mapIssue(row), updates, media: media.media };
+  },
+  async issueAction(a) { await call('issues', a, true); },
+  async addIssueEvidence(id, files) {
+    const out = await call<{ uploads: { path: string; token: string }[] }>('issues', { action: 'evidence', issueId: id, media: files.map((f) => ({ type: f.type, size: f.size })) }, true);
+    const failed = await uploadAll('issue-uploads', out.uploads, files);
+    if (failed) throw new ApiError(`${failed} file(s) did not upload. Try again.`);
+  },
+  async listAssignable() {
+    const rows = check(await supabase().from('admins').select('*').eq('is_active', true).in('role', ['admin', 'maintenance']).order('full_name')) as StaffMember[];
+    return rows ?? [];
+  },
 };
 
 export const liveApi: Api = {
@@ -215,12 +298,20 @@ export const liveApi: Api = {
     if (f.location_id) q = q.eq('location_id', f.location_id);
     if (f.from) q = q.gte('occurred_on', f.from);
     if (f.status === 'returned') q = q.eq('status', 'returned');
+    else if (f.status === 'claimed') q = q.in('status', ['claimed', 'under_review', 'handover_arranged']);
     else if (f.status !== 'all') q = q.in('status', [...ACTIVE_STATUSES]);
+    if (f.matched) {
+      const pairs = await this.getMatchPairs(50);
+      const refs = [...new Set(pairs.flatMap((p) => [p.lost_ref, p.found_ref]))];
+      if (!refs.length) return { items: [], total: 0 };
+      q = q.in('ref_code', refs);
+    }
     if (f.q?.trim()) {
       const term = f.q.trim();
       q = /^LF-\d+$/i.test(term) ? q.eq('ref_code', term.toUpperCase()) : q.textSearch('search', term, { type: 'websearch', config: 'simple' });
     }
-    const r = await q.order('approved_at', { ascending: false }).range(page * size, page * size + size - 1);
+    const order = f.sort === 'updated' ? 'updated_at' : 'approved_at';
+    const r = await q.order(order, { ascending: f.sort === 'oldest' }).range(page * size, page * size + size - 1);
     if (r.error) throw new ApiError('Could not load posts. Check your connection.');
     return { items: (r.data ?? []).map(mapPublic), total: r.count ?? 0 };
   },
@@ -231,19 +322,52 @@ export const liveApi: Api = {
   },
   async getStats() {
     const r = await supabase().from('public_stats').select('*').single();
-    return r.data ?? { active: 0, returned: 0 };
+    return (r.data as PublicStats | null) ?? { active: 0, returned: 0, found_total: 0, active_locations: 0, tag_recoveries: 0, resolved: 0 };
   },
-  async submitReport(v, photos, proof: BotProof) {
+  async getMatchPairs(limit = 6) {
+    const r = await supabase().rpc('public_match_pairs', { p_min: 80, p_limit: limit });
+    if (r.error) throw new ApiError('Could not load matches. Check your connection.');
+    return (r.data ?? []) as MatchPair[];
+  },
+  async listIssues(f) {
+    let q = supabase().from('public_issues').select('*');
+    if (f.status === 'open') q = q.not('status', 'in', '(resolved,closed,duplicate)');
+    if (f.status === 'resolved') q = q.in('status', ['resolved', 'closed']);
+    if (f.category) q = q.eq('category', f.category);
+    if (f.location_id) q = q.eq('location_id', f.location_id);
+    if (f.urgency) q = q.eq('urgency', f.urgency);
+    if (f.q?.trim()) {
+      const t = f.q.trim().replace(/[%,()]/g, ' ');
+      q = /^IS-\d{4}$/i.test(t) ? q.eq('ref_code', t.toUpperCase()) : q.or(`title.ilike.%${t}%,description.ilike.%${t}%`);
+    }
+    const r = await q.order('updated_at', { ascending: false }).limit(100);
+    if (r.error) throw new ApiError('Could not load campus issues. Check your connection.');
+    return (r.data ?? []) as PublicIssue[];
+  },
+  async getIssue(ref) {
+    const code = ref.toUpperCase();
+    const [i, u] = await Promise.all([
+      supabase().from('public_issues').select('*').eq('ref_code', code).maybeSingle(),
+      supabase().from('public_issue_updates').select('status, note, created_at').eq('ref_code', code).order('created_at'),
+    ]);
+    if (i.error || u.error) throw new ApiError('Could not load this issue. Check your connection.');
+    return i.data ? { issue: i.data as PublicIssue, updates: (u.data ?? []) as IssueUpdate[] } : null;
+  },
+  async submitIssue(v, files, proof, onProgress) {
+    const out = await call<{ refCode: string; uploads: { path: string; token: string }[] }>('issues', {
+      action: 'submit', ...v, location_id: v.location_id || null, category: v.category || undefined,
+      media: files.map((f) => ({ type: f.type, size: f.size })), ...proof,
+    });
+    const uploadErrors = (files.length - out.uploads.length) + await uploadAll('issue-uploads', out.uploads, files, onProgress);
+    return { refCode: out.refCode, uploadErrors };
+  },
+  async submitReport(v, photos, proof: BotProof, onProgress) {
     const body = {
       ...v, category_id: v.category_id || undefined, location_id: v.location_id || null,
       photos: photos.map((p) => ({ type: p.type, size: p.size })), ...proof,
     };
     const out = await call<{ refCode: string; manageUrl: string | null; uploads: { path: string; token: string }[] }>('submit-report', body);
-    let photoErrors = 0;
-    await Promise.all(out.uploads.map(async (u, i) => {
-      const { error } = await supabase().storage.from('report-uploads').uploadToSignedUrl(u.path, u.token, photos[i], { contentType: photos[i].type });
-      if (error) photoErrors++;
-    }));
+    const photoErrors = (photos.length - out.uploads.length) + await uploadAll('report-uploads', out.uploads, photos, onProgress);
     return { refCode: out.refCode, manageUrl: out.manageUrl, photoErrors };
   },
   async submitClaim(v, proof) { return call('submit-claim', { ...v, ...proof }); },
@@ -261,7 +385,7 @@ export const liveApi: Api = {
     const r = check(await supabase().from('public_tags').select('code, is_active, label, note').eq('code', code.toUpperCase()).maybeSingle());
     return (r as TagPublic | null) ?? null;
   },
-  async createTag(v, proof) { return call('tags', { action: 'create', ...v, ...proof }); },
+  async createTag(v, proof) { return call('tags', { action: 'create', ...v, category_id: v.category_id || null, ...proof }); },
   async scanTag(v, proof) { await call('tags', { action: 'scan', ...v, location_id: v.location_id || null, ...proof }); },
   async manageTag(code, token, action) { return call('tags', { action, code, token }); },
   async updateTag(code, token, v) { return call('tags', { action: 'update', code, token, ...v }); },

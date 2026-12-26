@@ -1,5 +1,5 @@
 import {
-  BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScrollText, Settings, Tags, Users, X, Printer, QrCode } from 'lucide-react';
+  BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScanLine, ScrollText, Settings, Sparkles, Tags, Users, Wrench, X, Printer, QrCode } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Logo';
@@ -9,7 +9,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { PageLoader } from '@/components/ui/Spinner';
-import { api, type StaffMember } from '@/lib/api';
+import { api, type StaffMember, type StaffRole } from '@/lib/api';
+import { MatchesAdminPage, TagScansPage } from './Command';
+import { IssueAdminDetailPage, IssuesAdminPage } from './IssuesAdmin';
 import { isDemo } from '@/lib/config';
 import { useDocumentTitle } from '@/lib/hooks';
 import { Overview } from './Overview';
@@ -17,7 +19,7 @@ import { ReportsPage, ReportDetailPage } from './Reports';
 import { ClaimsPage } from './Claims';
 import { ExpiringPage, FlaggedPage, HandoversPage } from './Lists';
 import { CategoriesPage, LocationsPage } from './Reference';
-import { AuditPage, EmailsPage, SettingsPage, StaffPage } from './System';
+import { AuditPage, EmailsPage, ROLE_INFO, SettingsPage, StaffPage } from './System';
 
 const StaffCtx = createContext<StaffMember | null>(null);
 export const useStaff = () => useContext(StaffCtx)!;
@@ -102,21 +104,27 @@ function SetPassword() {
   );
 }
 
-const NAV: { to: string; label: string; Icon: typeof Inbox; adminOnly?: boolean }[] = [
-  { to: '/admin', label: 'Overview', Icon: BarChart3 },
-  { to: '/admin/reports', label: 'Posts', Icon: Inbox },
-  { to: '/admin/claims', label: 'Claims', Icon: ClipboardCheck },
-  { to: '/admin/flagged', label: 'Flagged', Icon: Flag },
-  { to: '/admin/expiring', label: 'Expiring', Icon: Clock },
-  { to: '/admin/handovers', label: 'Handovers', Icon: Handshake },
-  { to: '/admin/tags', label: 'QR tags', Icon: QrCode },
-  { to: '/admin/posters', label: 'Posters', Icon: Printer },
-  { to: '/admin/categories', label: 'Categories', Icon: Tags, adminOnly: true },
-  { to: '/admin/locations', label: 'Locations', Icon: MapPin, adminOnly: true },
-  { to: '/admin/staff', label: 'Team', Icon: Users, adminOnly: true },
-  { to: '/admin/settings', label: 'Settings', Icon: Settings, adminOnly: true },
-  { to: '/admin/emails', label: 'Email log', Icon: Mail },
-  { to: '/admin/audit', label: 'Audit log', Icon: ScrollText, adminOnly: true },
+const MOD: StaffRole[] = ['admin', 'moderator'];
+const ADMIN: StaffRole[] = ['admin'];
+/** Who sees what. Pages a role cannot see are also left out of its routes. */
+const NAV: { to: string; label: string; Icon: typeof Inbox; roles: StaffRole[]; group: string }[] = [
+  { to: '/admin', label: 'Overview', Icon: BarChart3, roles: ['admin', 'moderator', 'maintenance', 'analyst'], group: '' },
+  { to: '/admin/reports', label: 'Posts', Icon: Inbox, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/claims', label: 'Claims', Icon: ClipboardCheck, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/matches', label: 'Possible matches', Icon: Sparkles, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/flagged', label: 'Flagged', Icon: Flag, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/expiring', label: 'Expiring', Icon: Clock, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/handovers', label: 'Handovers', Icon: Handshake, roles: MOD, group: 'Lost and found' },
+  { to: '/admin/tags', label: 'QR tags', Icon: QrCode, roles: MOD, group: 'QR tags' },
+  { to: '/admin/scans', label: 'QR scans', Icon: ScanLine, roles: MOD, group: 'QR tags' },
+  { to: '/admin/posters', label: 'Posters', Icon: Printer, roles: MOD, group: 'QR tags' },
+  { to: '/admin/issues', label: 'Campus issues', Icon: Wrench, roles: ['admin', 'maintenance', 'moderator'], group: 'Maintenance' },
+  { to: '/admin/categories', label: 'Categories', Icon: Tags, roles: ADMIN, group: 'Setup' },
+  { to: '/admin/locations', label: 'Locations', Icon: MapPin, roles: ADMIN, group: 'Setup' },
+  { to: '/admin/staff', label: 'Team', Icon: Users, roles: ADMIN, group: 'Setup' },
+  { to: '/admin/settings', label: 'Settings', Icon: Settings, roles: ADMIN, group: 'Setup' },
+  { to: '/admin/emails', label: 'Email log', Icon: Mail, roles: MOD, group: 'Records' },
+  { to: '/admin/audit', label: 'Audit log', Icon: ScrollText, roles: ADMIN, group: 'Records' },
 ];
 
 function Shell() {
@@ -124,22 +132,26 @@ function Shell() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
-  const items = NAV.filter((n) => !n.adminOnly || me.role === 'admin');
+  const items = NAV.filter((n) => n.roles.includes(me.role));
+  const can = (path: string) => items.some((n) => n.to === `/admin/${path}`);
 
   const nav = (
-    <nav className="space-y-0.5" aria-label="Dashboard">
-      {items.map(({ to, label, Icon }) => (
-        <NavLink key={to} to={to} end={to === '/admin'}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold ${isActive ? 'bg-brand text-on-solid' : 'text-ink-soft hover:bg-paper'}`}>
-          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />{label}
-        </NavLink>
+    <nav aria-label="Dashboard">
+      {items.map(({ to, label, Icon, group }, i) => (
+        <div key={to}>
+          {group && group !== items[i - 1]?.group && <p className="mb-1 mt-4 px-3 text-[12px] font-semibold text-muted">{group}</p>}
+          <NavLink to={to} end={to === '/admin'}
+            className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-semibold ${isActive ? 'bg-brand text-on-solid' : 'text-ink-soft hover:bg-paper'}`}>
+            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />{label}
+          </NavLink>
+        </div>
       ))}
     </nav>
   );
 
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className="hidden border-r border-line bg-surface p-4 lg:block">
+      <aside className="hidden overflow-y-auto border-r border-line bg-surface p-4 lg:sticky lg:top-0 lg:block lg:h-dvh">
         <div className="mb-6 flex items-center justify-between"><Link to="/" title="Open the public site"><Logo compact /></Link><ThemeToggle /></div>
         {nav}
         <Account />
@@ -152,15 +164,23 @@ function Shell() {
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <Routes>
           <Route index element={<Overview />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="reports/:id" element={<ReportDetailPage />} />
-          <Route path="claims" element={<ClaimsPage />} />
-          <Route path="flagged" element={<FlaggedPage />} />
-          <Route path="expiring" element={<ExpiringPage />} />
-          <Route path="handovers" element={<HandoversPage />} />
-          <Route path="tags" element={<TagsAdminPage />} />
-          <Route path="posters" element={<PostersAdminPage />} />
-          <Route path="emails" element={<EmailsPage />} />
+          {can('reports') && <>
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports/:id" element={<ReportDetailPage />} />
+            <Route path="claims" element={<ClaimsPage />} />
+            <Route path="matches" element={<MatchesAdminPage />} />
+            <Route path="flagged" element={<FlaggedPage />} />
+            <Route path="expiring" element={<ExpiringPage />} />
+            <Route path="handovers" element={<HandoversPage />} />
+            <Route path="tags" element={<TagsAdminPage />} />
+            <Route path="scans" element={<TagScansPage />} />
+            <Route path="posters" element={<PostersAdminPage />} />
+            <Route path="emails" element={<EmailsPage />} />
+          </>}
+          {can('issues') && <>
+            <Route path="issues" element={<IssuesAdminPage />} />
+            <Route path="issues/:id" element={<IssueAdminDetailPage />} />
+          </>}
           {me.role === 'admin' && <>
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="locations" element={<LocationsPage />} />
@@ -180,7 +200,7 @@ function Account() {
   return (
     <div className="mt-6 border-t border-line pt-4">
       <p className="truncate text-sm font-semibold">{me.full_name}</p>
-      <p className="text-xs text-muted">{me.role === 'admin' ? 'Main administrator' : 'Moderator'}</p>
+      <p className="text-xs text-muted">{ROLE_INFO[me.role].label}</p>
       <button onClick={() => api.auth.signOut()} className="mt-3 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-soft hover:bg-paper">
         <LogOut className="h-4 w-4" />Sign out
       </button>

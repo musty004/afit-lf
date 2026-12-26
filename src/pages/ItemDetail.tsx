@@ -1,8 +1,10 @@
-import { ArrowLeft, Flag, HandHeart, ImageDown, Info, MessageCircle, PackageSearch, Sparkles } from 'lucide-react';
+import { ArrowLeft, Flag, HandHeart, ImageDown, Info, MessageCircle, PackageSearch, Sparkles, Check, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CLAIMABLE_STATUSES, FLAG_REASONS, FLAG_REASON_LABELS, OCCURRED_TIME_LABELS, whatsappShareText, type FlagReason } from '@shared/logic.ts';
 import { ImageCard } from '@/components/ImageCard';
+import { ListingCard } from '@/components/ListingCard';
+import { LoadProblem } from '@/components/LoadProblem';
 import { ItemImage } from '@/components/ItemImage';
 import { MatchList } from '@/components/MatchList';
 import { ReturnedStamp } from '@/components/ReturnedStamp';
@@ -30,9 +32,16 @@ export function ItemDetail() {
   const [flagOpen, setFlagOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const matches = useAsync(() => api.getMatches(ref), [ref]);
+  const related = useAsync(async () => {
+    if (!item) return { items: [] as PublicReport[], sameCategory: false };
+    const same = (await api.listReports({ kind: item.kind, category_id: item.category_id, pageSize: 4 })).items.filter((x) => x.ref_code !== item.ref_code);
+    if (same.length) return { items: same.slice(0, 3), sameCategory: true };
+    const any = (await api.listReports({ kind: item.kind, pageSize: 4 })).items.filter((x) => x.ref_code !== item.ref_code);
+    return { items: any.slice(0, 3), sameCategory: false };
+  }, [item?.ref_code]);
 
   if (loading) return <PageLoader />;
-  if (error) return <div className="mx-auto max-w-3xl px-4 pt-10"><Alert tone="error">{error}</Alert></div>;
+  if (error) return <div className="mx-auto max-w-3xl px-4 pt-10"><LoadProblem error={error} /></div>;
   if (!item) {
     return (
       <div className="mx-auto max-w-3xl px-4 pt-10">
@@ -93,7 +102,7 @@ export function ItemDetail() {
               <p className="flex gap-2 text-sm text-muted"><Info className="h-4 w-4 shrink-0" />Someone has already sent a claim. If it’s yours, you can still send one and the team will check both.</p>
             )}
             <div className="flex flex-wrap gap-2">
-              <a href={share} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#1f8f4e] px-3 text-sm font-semibold text-white hover:bg-[#177540]">
+              <a href={share} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#16703b] px-3 text-sm font-semibold text-white hover:bg-[#115c30]">
                 <MessageCircle className="h-4 w-4" />Share on WhatsApp
               </a>
               <button onClick={() => setCardOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-raised">
@@ -106,9 +115,15 @@ export function ItemDetail() {
             </div>
           </div>
 
+          <Timeline item={item} />
+
           <div className="mt-6 rounded-2xl bg-pending-soft p-4 text-[15px] text-pending">
-            <p className="font-semibold">Stay safe</p>
-            <p className="mt-1">Never pay to get an item back. All contact goes through the team, and handovers happen in a public place with an ID check.</p>
+            <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Stay safe</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5">
+              <li>Never pay, or accept money, to get an item back.</li>
+              <li>Contact goes through the team until the owner is confirmed.</li>
+              <li>Hand over in a busy public place, with a student or staff ID shown.</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -120,6 +135,15 @@ export function ItemDetail() {
           </h2>
           <p className="mb-4 mt-1 text-[15px] text-muted">Matched by category, place, date, colour and description.</p>
           <MatchList items={matches.data} />
+        </section>
+      )}
+      {related.data && related.data.items.length > 0 && (
+        <section aria-labelledby="related-heading" className="mt-12">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <h2 id="related-heading" className="text-[22px] font-extrabold tracking-tight">More {item.kind} items{related.data.sameCategory ? `: ${item.category.toLowerCase()}` : ''}</h2>
+            <Link to={`/browse?kind=${item.kind}${related.data.sameCategory ? `&category=${item.category_id}` : ''}`} className="shrink-0 text-sm font-semibold text-brand hover:underline">See all</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{related.data.items.map((r) => <ListingCard key={r.id} item={r} />)}</div>
         </section>
       )}
       <FlagModal open={flagOpen} onClose={() => setFlagOpen(false)} item={item} />
@@ -136,6 +160,38 @@ export function ItemDetail() {
         )}
       </Modal>
     </div>
+  );
+}
+
+const STAGES = ['Posted', 'Checked and live', 'Claim received', 'Owner confirmed', 'Returned'] as const;
+
+/** Where the item is on its way back: posted, live, claimed, confirmed, returned. */
+function Timeline({ item }: { item: PublicReport }) {
+  const reached = item.status === 'returned' ? 4 : item.status === 'handover_arranged' ? 3
+    : ['claimed', 'under_review'].includes(item.status) ? 2 : item.approved_at ? 1 : 0;
+  const when: (string | null)[] = [item.created_at, item.approved_at, null, null, item.returned_at];
+  return (
+    <section aria-labelledby="timeline-heading" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <h2 id="timeline-heading" className="text-[15px] font-bold">Where it stands</h2>
+      <ol className="mt-3">
+        {STAGES.map((s, i) => {
+          const done = i <= reached;
+          const last = i === STAGES.length - 1;
+          return (
+            <li key={s} className="relative flex gap-3 pb-3 last:pb-0" aria-current={i === reached ? 'step' : undefined}>
+              {!last && <span className={`absolute left-[9px] top-5 h-full w-0.5 ${i < reached ? 'bg-found' : 'bg-line'}`} aria-hidden="true" />}
+              <span className={`relative z-10 mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${done ? 'border-found bg-found' : 'border-line bg-surface'}`}>
+                {done && <Check className="h-3 w-3 text-on-solid" aria-hidden="true" />}
+              </span>
+              <span className={`text-[15px] ${done ? 'font-semibold text-ink' : 'text-muted'}`}>
+                {s}{done && when[i] && <span className="ml-2 text-[13px] font-normal text-muted">{formatDate(when[i]!)}</span>}
+                <span className="sr-only">{done ? ' (done)' : ' (not yet)'}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 

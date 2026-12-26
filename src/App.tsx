@@ -1,5 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { SavedPage } from './pages/Saved';
+import { IssueStatusPage, IssuesPage, ReportIssuePage } from './pages/Issues';
+import { OfflinePage } from './pages/SystemPages';
 import { PosterPage, TagManagePage, TagScanPage, TagsPage } from './pages/Tags';
 import { Layout } from './components/Layout';
 import { PageLoader } from './components/ui/Spinner';
@@ -28,6 +31,13 @@ export function App() {
           <Route path="item/:ref" element={<ItemDetail />} />
           <Route path="report/lost" element={<ReportForm kind="lost" />} />
           <Route path="report/found" element={<ReportForm kind="found" />} />
+          <Route path="lost" element={<Navigate to="/browse?kind=lost" replace />} />
+          <Route path="found" element={<Navigate to="/browse?kind=found" replace />} />
+          <Route path="saved" element={<SavedPage />} />
+          <Route path="issues" element={<IssuesPage />} />
+          <Route path="issues/:ref" element={<IssueStatusPage />} />
+          <Route path="report/issue" element={<ReportIssuePage />} />
+          <Route path="offline" element={<OfflinePage />} />
           <Route path="claim/:ref" element={<ClaimPage />} />
           <Route path="manage" element={<ManagePage />} />
           <Route path="manage/:ref" element={<ManagePage />} />

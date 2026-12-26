@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, EyeOff, KeyRound, MapPin, Printer, QrCode, ShieldCheck, Trash2 } from 'lucide-react';
+import { BellRing, CheckCircle2, EyeOff, FileDown, HeartHandshake, KeyRound, MapPin, Printer, QrCode, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { fieldErrors, tagCreateSchema, tagScanSchema } from '@shared/schemas.ts';
@@ -13,7 +13,8 @@ import { EmptyState, PageHeader, Section } from '@/components/ui/Misc';
 import { ConfirmModal } from '@/components/ui/Modal';
 import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { ApiError, api, type TagCreateValues, type TagScanValues, type TagView } from '@/lib/api';
-import { drawSticker, qrSvg } from '@/lib/cards';
+import { drawSticker, drawStickerSheetPdf, qrSvg } from '@/lib/cards';
+import { saveMine } from '@/lib/local';
 import { usePublicConfig } from '@/lib/config-context';
 import { deviceId } from '@/lib/device';
 import { formatDate, timeAgo } from '@/lib/format';
@@ -55,12 +56,43 @@ const how = [
   { Icon: ShieldCheck, t: 'Your details stay private', d: 'The finder never sees your email or number. You choose whether to reply.' },
 ];
 
+/** Downloads the A4 PDF sheet of nine stickers. */
+function PdfButton({ code, variant = 'primary' }: { code: string; variant?: 'primary' | 'secondary' }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const blob = await drawStickerSheetPdf(code);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `qr-tag-sheet-${code}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } finally { setBusy(false); }
+  }
+  return <Button variant={variant} onClick={download} loading={busy} icon={<FileDown className="h-5 w-5" />}>Download PDF sheet</Button>;
+}
+
+function ShareTips() {
+  return (
+    <details className="rounded-xl border border-line bg-surface p-4 text-[15px]">
+      <summary className="cursor-pointer font-semibold">Tips for using your sticker</summary>
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-ink-soft">
+        <li>Print at 100% (“Actual size”) so the code scans easily. Any business centre can print the PDF.</li>
+        <li>Stick it where it won’t rub off, then cover it with clear tape.</li>
+        <li>Put stickers on several things. One tag can go on as many stickers as you like.</li>
+        <li>Tell friends: anyone with a phone camera can scan it. No app is needed.</li>
+      </ul>
+    </details>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // /tags: explain and create
 // ---------------------------------------------------------------------------
 export function TagsPage() {
   useDocumentTitle('QR tags');
-  const [v, setV] = useState<TagCreateValues>({ label: '', note: '', owner_name: '', owner_email: '', consent: false, website: '' });
+  const [v, setV] = useState<TagCreateValues>({ label: '', note: '', category_id: '', owner_name: '', owner_email: '', consent: false, website: '' });
+  const { config } = usePublicConfig();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [token, setToken] = useState('');
@@ -74,7 +106,7 @@ export function TagsPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setFormError('');
-    const check = tagCreateSchema.safeParse({ action: 'create', ...v, turnstileToken: token || 'pending', deviceId: deviceId() });
+    const check = tagCreateSchema.safeParse({ action: 'create', ...v, category_id: v.category_id || null, turnstileToken: token || 'pending', deviceId: deviceId() });
     if (!check.success) {
       setErrors(fieldErrors(check.error)); setFormError('Please fix the highlighted fields.');
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
@@ -83,7 +115,9 @@ export function TagsPage() {
     if (!token) { setFormError('Please wait for the security check to finish, then try again.'); return; }
     setBusy(true);
     try {
-      setDone(await api.createTag(v, { turnstileToken: token, deviceId: deviceId(), website: v.website }));
+      const out = await api.createTag(v, { turnstileToken: token, deviceId: deviceId(), website: v.website });
+      await saveMine({ key: `tag-${out.code}`, type: 'tag', ref: out.code, title: v.label, manageUrl: out.manageUrl, createdAt: new Date().toISOString() });
+      setDone(out);
       window.scrollTo(0, 0);
     } catch (err) {
       const ae = err as ApiError; setErrors(ae.fields ?? {}); setFormError(ae.message); setResetKey((k) => k + 1); setToken('');
@@ -121,6 +155,10 @@ export function TagsPage() {
         <Section step={1} title="What are you tagging?">
           <TextField label="Item name" placeholder="For example: Casio calculator" maxLength={60}
             hint="Shown to whoever scans the tag. Keep it general." value={v.label} onChange={(e) => set('label', e.target.value)} error={errors.label} />
+          <SelectField label="Category" optional value={v.category_id} onChange={(e) => set('category_id', e.target.value ? Number(e.target.value) : '')}>
+            <option value="">Choose a category</option>
+            {config?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </SelectField>
           <TextArea label="Note for the finder" optional rows={2} maxLength={200} showCount
             placeholder="For example: Please drop it at the library front desk. Thank you!"
             hint="Shown to the finder. Leave out phone numbers and emails." value={v.note} onChange={(e) => set('note', e.target.value)} error={errors.note} />
@@ -155,9 +193,11 @@ function TagReady({ code, manageUrl, label }: { code: string; manageUrl: string 
             <li>If someone scans it, we email you where they found it.</li>
           </ol>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => window.print()} icon={<Printer className="h-5 w-5" />}>Print sticker sheet</Button>
+            <PdfButton code={code} />
+            <Button variant="secondary" onClick={() => window.print()} icon={<Printer className="h-5 w-5" />}>Print</Button>
             <LinkButton to={`/t/${code}`} variant="secondary">See what a finder sees</LinkButton>
           </div>
+          <ShareTips />
           {manageUrl && (
             <div className="rounded-2xl border-2 border-signal bg-pending-soft p-5">
               <h2 className="flex items-center gap-2 text-lg font-bold"><KeyRound className="h-5 w-5" aria-hidden="true" />Save your private link</h2>
@@ -280,23 +320,31 @@ export function TagManagePage() {
   const [view, setView] = useState<TagView | null>(null);
   const [error, setError] = useState('');
   const [deleted, setDeleted] = useState(false);
-  const [edit, setEdit] = useState({ label: '', note: '', is_active: true });
+  const [edit, setEdit] = useState<{ label: string; note: string; is_active: boolean; category_id: number | null }>({ label: '', note: '', is_active: true, category_id: null });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const { config } = usePublicConfig();
 
   useEffect(() => {
     setView(null); setError('');
     if (!token) { setError('This private link is not complete. Open the link from your email again.'); return; }
     api.manageTag(code, token, 'view').then((r) => {
       if ('deleted' in r) return;
-      setView(r); setEdit({ label: r.label, note: r.note ?? '', is_active: r.is_active });
+      setView(r); setEdit({ label: r.label, note: r.note ?? '', is_active: r.is_active, category_id: r.category_id });
+      // Keep the tag on this phone so the owner can find it offline.
+      void saveMine({ key: `tag-${r.code}`, type: 'tag', ref: r.code, title: r.label, manageUrl: location.href, createdAt: r.created_at });
     }).catch((e: Error) => setError(e.message));
   }, [code, token]);
 
   async function save() {
     setBusy(true); setSaved(''); setError('');
     try { const r = await api.updateTag(code, token, edit); setView(r); setSaved('Saved.'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function recovered() {
+    setBusy(true); setSaved(''); setError('');
+    try { const r = await api.manageTag(code, token, 'recovered'); if (!('deleted' in r)) setView(r); setSaved('Wonderful. We’ve noted that you got it back.'); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function remove() {
@@ -310,7 +358,7 @@ export function TagManagePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pt-8">
-      <PageHeader title={`Your tag: ${view.label}`} intro={<>Code <strong className="font-mono">{view.code}</strong>. Made {formatDate(view.created_at)}. Scanned {view.scan_count} {view.scan_count === 1 ? 'time' : 'times'}.</>} />
+      <PageHeader title={`Your tag: ${view.label}`} intro={<>Code <strong className="font-mono">{view.code}</strong>. Made {formatDate(view.created_at)}. Scanned {view.scan_count} {view.scan_count === 1 ? 'time' : 'times'}{view.recovered_count > 0 ? `, and you got it back ${view.recovered_count === 1 ? 'once' : `${view.recovered_count} times`}` : ''}.</>} />
       <div className="grid gap-8 lg:grid-cols-[1fr_300px] lg:items-start">
         <div className="space-y-6">
           <section aria-labelledby="scans">
@@ -330,12 +378,17 @@ export function TagManagePage() {
           <Section title="Change the tag">
             <TextField label="Item name" maxLength={60} value={edit.label} onChange={(e) => setEdit({ ...edit, label: e.target.value })} />
             <TextArea label="Note for the finder" optional rows={2} maxLength={200} value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
+            <SelectField label="Category" optional value={edit.category_id ?? ''} onChange={(e) => setEdit({ ...edit, category_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">No category</option>
+              {config?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </SelectField>
             <Checkbox checked={edit.is_active} onChange={(c) => setEdit({ ...edit, is_active: c })} label="Tag is on. Switch it off if you sell or give away the item." />
             {error && <Alert tone="error">{error}</Alert>}
             {saved && <Alert tone="success">{saved}</Alert>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={save} loading={busy}>Save changes</Button>
-              <Button variant="secondary" onClick={() => window.print()} icon={<Printer className="h-4 w-4" />}>Print stickers again</Button>
+              <PdfButton code={view.code} variant="secondary" />
+              {view.scan_count > 0 && <Button variant="secondary" onClick={recovered} icon={<HeartHandshake className="h-4 w-4" />}>I got it back</Button>}
               <Button variant="ghost" onClick={() => setConfirm(true)} icon={<Trash2 className="h-4 w-4" />}>Delete tag</Button>
             </div>
           </Section>

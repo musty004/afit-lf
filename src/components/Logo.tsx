@@ -15,7 +15,7 @@ export function Logo({ compact }: { compact?: boolean }) {
     <span className="flex items-center gap-2.5">
       <LogoMark />
       <span className="leading-none">
-        <span className="block text-[12px] font-bold text-brand">AFIT</span>
+        <span className="block text-[12px] font-bold text-brand">AFIT</span><span className="sr-only"> </span>
         <span className={`block pt-0.5 font-extrabold tracking-tight text-ink ${compact ? 'text-[15px]' : 'text-[17px]'}`}>Lost &amp; Found Hub</span>
       </span>
     </span>

@@ -1,5 +1,5 @@
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CLAIMABLE_STATUSES } from '@shared/logic.ts';
 import { claimInputSchema, fieldErrors } from '@shared/schemas.ts';
@@ -14,6 +14,10 @@ import { ApiError, api, type ClaimFormValues } from '@/lib/api';
 import { deviceId } from '@/lib/device';
 import { formatDate } from '@/lib/format';
 import { useAsync, useDocumentTitle } from '@/lib/hooks';
+import { timeAgo } from '@/lib/format';
+import { useDraft } from '@/lib/local';
+import { useOnline } from '@/lib/offline';
+import { LoadProblem } from '@/components/LoadProblem';
 
 export function ClaimPage() {
   const { ref = '' } = useParams();
@@ -30,6 +34,27 @@ export function ClaimPage() {
   const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const online = useOnline();
+  const REF = ref.toUpperCase();
+  const draft = useDraft<ClaimFormValues>(`claim-${REF}`, 'claim', `/claim/${REF}`);
+  const [restoredAt, setRestoredAt] = useState<string | null>(null);
+  const [savedOffline, setSavedOffline] = useState(false);
+  const ready = useRef(false);
+
+  useEffect(() => {
+    if (draft.restored === undefined || ready.current) return;
+    ready.current = true;
+    if (draft.restored) {
+      setV({ ...draft.restored.values, consent: false, website: '' });
+      setRestoredAt(timeAgo(draft.restored.updatedAt));
+      setSavedOffline(draft.restored.pending);
+    }
+  }, [draft.restored]);
+
+  useEffect(() => {
+    if (!ready.current || done) return;
+    if (v.description || v.hidden_answer || v.claimant_name) draft.save(`${isClaim ? 'Claim for' : 'Sighting of'} ${item?.title ?? REF}`, v, [], 0, savedOffline);
+  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ClaimFormValues>(k: K, val: ClaimFormValues[K]) => {
     setV((c) => ({ ...c, [k]: val }));
     setErrors((e) => { const n = { ...e }; delete n[k as string]; return n; });
@@ -46,10 +71,18 @@ export function ClaimPage() {
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
+    if (!navigator.onLine) {
+      // Never pretend it was sent: it stays on this phone until the connection returns.
+      draft.save(`${isClaim ? 'Claim for' : 'Sighting of'} ${item?.title ?? REF}`, v, [], 0, true);
+      await draft.flush();
+      setSavedOffline(true);
+      return;
+    }
     if (!token) { setFormError('Please wait for the security check to finish, then try again.'); return; }
     setBusy(true);
     try {
       const out = await api.submitClaim(v, { turnstileToken: token, deviceId: deviceId(), website: v.website });
+      await draft.clear();
       setDone(out.refCode); window.scrollTo(0, 0);
     } catch (err) {
       const ae = err as ApiError;
@@ -58,7 +91,7 @@ export function ClaimPage() {
   }
 
   if (loading) return <PageLoader />;
-  if (error) return <div className="mx-auto max-w-3xl px-4 pt-10"><Alert tone="error">{error}</Alert></div>;
+  if (error) return <div className="mx-auto max-w-3xl px-4 pt-10"><LoadProblem error={error} /></div>;
   if (!item) return <div className="mx-auto max-w-3xl px-4 pt-10"><EmptyState title="We could not find this item" action={<LinkButton to="/browse">Browse items</LinkButton>} /></div>;
   if (!CLAIMABLE_STATUSES.includes(item.status)) {
     return (
@@ -103,6 +136,7 @@ export function ClaimPage() {
 
       <form onSubmit={submit} noValidate className="space-y-5">
         {formError && <Alert tone="error">{formError}</Alert>}
+        {restoredAt && !savedOffline && <Alert tone="info">We restored the claim you started {restoredAt}.</Alert>}
         <Honeypot value={v.website} onChange={(x) => set('website', x)} />
         <Section step={1} title={isClaim ? 'Prove it is yours' : 'About the item you found'}>
           <TextArea label={isClaim ? 'Describe your item in detail' : 'Where and when did you find it?'} showCount maxLength={1000}
@@ -143,8 +177,12 @@ export function ClaimPage() {
         <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <Checkbox checked={v.consent} onChange={(c) => set('consent', c)} error={errors.consent}
             label={<>I agree to the <Link to="/safety" target="_blank" className="font-semibold text-brand underline">privacy notice</Link>, and I understand I must show my ID at handover.</>} />
-          <Turnstile onToken={setToken} resetKey={resetKey} />
-          <Button type="submit" size="lg" loading={busy} className="w-full">{busy ? 'Sending…' : isClaim ? 'Send my claim' : 'Tell the owner'}</Button>
+          {savedOffline && !online && (
+            <Alert tone="warning" title="Saved on this phone, not sent yet">You are offline. Your claim is saved on this device and will be ready to submit when you reconnect.</Alert>
+          )}
+          {savedOffline && online && <Alert tone="success" title="You’re back online">Your claim is ready. Tap the button to send it.</Alert>}
+          {online && <Turnstile onToken={setToken} resetKey={resetKey} />}
+          <Button type="submit" size="lg" loading={busy} className="w-full">{busy ? 'Sending…' : !online ? 'Save to send later' : isClaim ? 'Send my claim' : 'Tell the owner'}</Button>
         </div>
       </form>
     </div>

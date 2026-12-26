@@ -7,10 +7,17 @@ import { Checkbox, SelectField, TextArea, TextField } from '@/components/ui/Fiel
 import { Card, EmptyState } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { PageLoader } from '@/components/ui/Spinner';
-import { api, type SettingRow, type StaffMember } from '@/lib/api';
+import { api, type SettingRow, type StaffMember, type StaffRole } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { useAsync } from '@/lib/hooks';
 import { AdminHeader, useStaff } from './AdminApp';
+
+export const ROLE_INFO: Record<StaffRole, { label: string; does: string }> = {
+  admin: { label: 'Main administrator', does: 'Everything, including settings, the team and the audit log.' },
+  moderator: { label: 'Moderator', does: 'Approves posts, checks claims, records handovers. Can hide spam issues.' },
+  maintenance: { label: 'Maintenance manager', does: 'Runs Campus Issues: status, assignment, notes and evidence. No lost-and-found contact details.' },
+  analyst: { label: 'Read-only analyst', does: 'Sees the dashboard numbers and charts only. No names or contact details.' },
+};
 
 export function StaffPage() {
   const me = useStaff();
@@ -25,7 +32,7 @@ export function StaffPage() {
 
   return (
     <>
-      <AdminHeader title="Team" intro="Invite moderators. Moderators can approve posts and check claims, but cannot change settings."
+      <AdminHeader title="Team" intro="Give each person their own account and the smallest role that fits what they do."
         actions={<Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setInvite(true)}>Invite someone</Button>} />
       {msg && <Alert tone={msg.tone} className="mb-4">{msg.text}</Alert>}
       {loading ? <PageLoader /> : error ? <Alert tone="error">{error}</Alert> : (
@@ -34,7 +41,7 @@ export function StaffPage() {
             <Card key={s.user_id} className="p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-semibold">{s.full_name}</p><span className="text-sm text-muted">{s.email}</span>
-                <Pill tone={s.role === 'admin' ? 'brand' : 'neutral'}>{s.role === 'admin' ? 'Main administrator' : 'Moderator'}</Pill>
+                <Pill tone={s.role === 'admin' ? 'brand' : 'neutral'}>{ROLE_INFO[s.role].label}</Pill>
                 {!s.is_active && <Pill tone="danger">No access</Pill>}
                 {s.user_id === me.user_id && <Pill>You</Pill>}
               </div>
@@ -44,10 +51,13 @@ export function StaffPage() {
                 {s.user_id !== me.user_id && <Checkbox id={`a-${s.user_id}`} checked={s.is_active} onChange={(c) => update(s, { is_active: c })} label="Has access" />}
               </div>
               {s.user_id !== me.user_id && (
-                <Button size="sm" variant="ghost" className="mt-2" onClick={() => update(s, { role: s.role === 'admin' ? 'moderator' : 'admin' })}>
-                  {s.role === 'admin' ? 'Make moderator' : 'Make main administrator'}
-                </Button>
+                <div className="mt-3 max-w-xs">
+                  <SelectField label="Role" value={s.role} onChange={(e) => update(s, { role: e.target.value as StaffRole })}>
+                    {(Object.keys(ROLE_INFO) as StaffRole[]).map((r) => <option key={r} value={r}>{ROLE_INFO[r].label}</option>)}
+                  </SelectField>
+                </div>
               )}
+              <p className="mt-2 text-xs text-muted">{ROLE_INFO[s.role].does}</p>
             </Card>
           ))}
         </div>
@@ -58,7 +68,7 @@ export function StaffPage() {
 }
 
 function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ email: '', full_name: '', role: 'moderator' as 'admin' | 'moderator', can_record_handover: true });
+  const [v, setV] = useState({ email: '', full_name: '', role: 'moderator' as StaffRole, can_record_handover: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e: FormEvent) {
@@ -74,9 +84,8 @@ function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
         {error && <Alert tone="error">{error}</Alert>}
         <TextField label="Full name" value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
         <TextField label="Email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
-        <SelectField label="Role" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as 'admin' | 'moderator' })}>
-          <option value="moderator">Moderator</option>
-          <option value="admin">Main administrator</option>
+        <SelectField label="Role" value={v.role} hint={ROLE_INFO[v.role].does} onChange={(e) => setV({ ...v, role: e.target.value as StaffRole })}>
+          {(Object.keys(ROLE_INFO) as StaffRole[]).map((r) => <option key={r} value={r}>{ROLE_INFO[r].label}</option>)}
         </SelectField>
         <Checkbox checked={v.can_record_handover} onChange={(c) => setV({ ...v, can_record_handover: c })} label="Can record handovers" />
         <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>Send invite</Button></div>
@@ -90,7 +99,12 @@ const LABELS: Record<string, string> = {
   flag_threshold: 'Reports needed to hide a post', max_reports_per_day: 'Posts per device per day', max_claims_per_day: 'Claims per device per day',
   require_found_photo: 'Require a photo for found items', contact_email: 'Public contact email', contact_whatsapp: 'Public WhatsApp number',
   announcement: 'Announcement banner', handover_places: 'Safe handover places (one per line)',
+  max_tags_per_day: 'QR tags per device per day', max_tag_scans_per_day: 'Tag messages per device per day',
+  match_alert_min_score: 'Match points needed for an email alert', issues_enabled: 'Campus Issues is switched on',
+  max_issues_per_day: 'Campus issues per device per day', emergency_contact: 'Emergency contact on the issue form',
+  site_paused: 'Show the temporary maintenance page', site_paused_message: 'Maintenance page message',
 };
+const SWITCHES = ['issues_enabled', 'site_paused'];
 
 export function SettingsPage() {
   const { data, loading, error, reload } = useAsync(() => api.admin.listSettings(), []);
@@ -99,8 +113,41 @@ export function SettingsPage() {
   return (
     <>
       <AdminHeader title="Settings" intro="Changes take effect straight away and are recorded in the audit log." />
-      <div className="space-y-3">{data.map((s) => <SettingRowEditor key={s.key} row={s} onSaved={reload} />)}</div>
+      <h2 className="mb-3 text-lg font-bold">Big switches</h2>
+      <div className="mb-8 grid gap-3 lg:grid-cols-2">
+        {data.filter((s) => SWITCHES.includes(s.key)).map((s) => <SwitchCard key={s.key} row={s} onSaved={reload} />)}
+      </div>
+      <h2 className="mb-3 text-lg font-bold">Everything else</h2>
+      <div className="space-y-3">{data.filter((s) => !SWITCHES.includes(s.key)).map((s) => <SettingRowEditor key={s.key} row={s} onSaved={reload} />)}</div>
     </>
+  );
+}
+
+function SwitchCard({ row, onSaved }: { row: SettingRow; onSaved: () => void }) {
+  const on = row.value === true;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const text = row.key === 'issues_enabled'
+    ? { title: 'Campus Issues', on: 'Students can report campus problems, and the public issue list is visible.', off: 'Hidden from the public until AFIT formally approves maintenance reporting.' }
+    : { title: 'Temporary maintenance page', on: 'The public sees a “back shortly” page. The team dashboard still works.', off: 'The public site is open as normal.' };
+  async function flip() {
+    setBusy(true); setError('');
+    try { await api.admin.saveSetting(row.key, !on); onSaved(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Card className={`p-5 ${on && row.key === 'site_paused' ? 'border-pending' : ''}`}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-bold">{text.title}</p>
+          <p className="mt-1 text-sm text-muted">{on ? text.on : text.off}</p>
+        </div>
+        <button type="button" role="switch" aria-checked={on} aria-label={text.title} disabled={busy} onClick={flip}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-found' : 'bg-line'}`}>
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-[left] ${on ? 'left-6' : 'left-1'}`} />
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+    </Card>
   );
 }
 

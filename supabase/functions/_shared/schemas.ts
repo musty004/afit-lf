@@ -139,6 +139,10 @@ export type ManageInput = z.infer<typeof manageInputSchema>;
 
 const uuid = z.string().uuid();
 
+/** Where a block was made from: a claim, a lost-and-found post or a campus issue. */
+export const BLOCK_SOURCES = ['claim', 'report', 'issue'] as const;
+export const BLOCK_DAYS = [7, 30, 90, null] as const;
+
 export const adminActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('approve_report'), reportId: uuid }),
   z.object({ action: z.literal('reject_report'), reportId: uuid, reason: text(5, 500, 'Reason') }),
@@ -167,6 +171,14 @@ export const adminActionSchema = z.discriminatedUnion('action', [
     notes: optionalText(500, 'Notes'),
   }),
   z.object({ action: z.literal('resolve_flags'), reportId: uuid }),
+  z.object({
+    action: z.literal('block'),
+    source_type: z.enum(BLOCK_SOURCES), source_id: uuid,
+    reason: text(5, 300, 'Reason'),
+    days: z.union([z.literal(7), z.literal(30), z.literal(90), z.null()]),
+    include_email: z.boolean().default(true),
+  }),
+  z.object({ action: z.literal('unblock'), blockId: uuid }),
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 

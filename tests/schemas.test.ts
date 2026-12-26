@@ -192,3 +192,25 @@ describe('form selects', () => {
     if (r.success) expect(r.data.category_id ?? null).toBeNull();
   });
 });
+
+describe('blocking repeat offenders', () => {
+  const id = '9b2f4a5e-1c3d-4e6f-8a9b-0c1d2e3f4a5b';
+  it('accepts a block with a set length or until lifted', () => {
+    for (const days of [7, 30, 90, null]) {
+      expect(adminActionSchema.safeParse({ action: 'block', source_type: 'claim', source_id: id, reason: 'False claim on a phone', days }).success).toBe(true);
+    }
+  });
+  it('blocks the email too unless told not to', () => {
+    const r = adminActionSchema.safeParse({ action: 'block', source_type: 'report', source_id: id, reason: 'Fake post', days: 30 });
+    expect(r.success && r.data.action === 'block' && r.data.include_email).toBe(true);
+  });
+  it('rejects odd lengths, unknown sources and missing reasons', () => {
+    expect(adminActionSchema.safeParse({ action: 'block', source_type: 'claim', source_id: id, reason: 'False claim', days: 14 }).success).toBe(false);
+    expect(adminActionSchema.safeParse({ action: 'block', source_type: 'tag', source_id: id, reason: 'False claim', days: 7 }).success).toBe(false);
+    expect(adminActionSchema.safeParse({ action: 'block', source_type: 'issue', source_id: id, reason: 'no', days: 7 }).success).toBe(false);
+  });
+  it('lifts a block by its id', () => {
+    expect(adminActionSchema.safeParse({ action: 'unblock', blockId: id }).success).toBe(true);
+    expect(adminActionSchema.safeParse({ action: 'unblock', blockId: 'abc' }).success).toBe(false);
+  });
+});

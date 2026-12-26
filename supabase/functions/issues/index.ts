@@ -35,7 +35,7 @@ serve(async (req, body) => {
   if (action === 'submit') {
     const input = issueSubmitSchema.parse(body);
     if (isBot(input)) return { refCode: 'IS-0000', uploads: [] };
-    const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'issue', settingNumber(settings, 'max_issues_per_day', 5));
+    const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'issue', settingNumber(settings, 'max_issues_per_day', 5), input.contact_email);
     if (input.location_id) {
       const loc = must(await db().from('locations').select('id').eq('id', input.location_id).eq('is_active', true).maybeSingle());
       if (!loc) throw new HttpError(422, 'Choose a location', { location_id: 'Choose a location from the list' });

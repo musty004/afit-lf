@@ -32,9 +32,10 @@ Keep a private note of every key as you go. Never put a secret key in the code, 
 4. New query again: paste `supabase/migrations/20261223000100_matches_tags.sql` and **Run**. This adds instant matches, match alerts and QR tags.
 5. New query again: paste `supabase/migrations/20261224000100_roles.sql` and **Run**. This adds the maintenance manager and analyst roles. It must run on its own, before the next one.
 6. New query again: paste `supabase/migrations/20261224000200_issues_command.sql` and **Run**. This adds Campus Issues (switched off), the command-centre numbers and the new settings.
-7. New query again: paste `supabase/seed.sql` and **Run**.
+7. New query again: paste `supabase/migrations/20261225000100_blocks_reminders.sql` and **Run**. This adds the block list and the campus issue reminders.
+8. New query again: paste `supabase/seed.sql` and **Run**.
 
-Already set up before? Run only the files you haven't run yet, in order, then deploy the functions again (step 8).
+Already set up before? Run only the files you haven't run yet, in order, then deploy the functions again (section 8, Edge Functions).
 
 **Option B, with the Supabase CLI**
 
@@ -150,6 +151,7 @@ Open your site in a private browser window and:
 - [ ] Print a poster from **Dashboard → Posters** and scan it. The found-item form opens with that place filled in.
 - [ ] Start a report, switch on airplane mode, tap "Save to send later", switch it off, and finish sending from the notice.
 - [ ] Invite one test account per role (moderator, maintenance manager, analyst) and check each sees only its own menu.
+- [ ] Block a test claim from **Claims → Block this person**, check that phone gets the polite refusal, then lift it under **Blocked**.
 - [ ] Leave **Settings → Campus Issues** off until AFIT formally approves it. When it is approved: set `emergency_contact`, give the maintenance team their accounts, then switch it on.
 
 ## Local development

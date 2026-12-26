@@ -23,7 +23,7 @@ serve(async (req, body) => {
     const input = tagCreateSchema.parse(body);
     if (isBot(input)) return { code: 'TG-' + 'XXXXXX', manageUrl: null };
     const settings = await getSettings();
-    const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'tag', settingNumber(settings, 'max_tags_per_day', 3));
+    const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'tag', settingNumber(settings, 'max_tags_per_day', 3), input.owner_email);
     const token = randomToken();
     const { data: code, error } = await db().rpc('new_tag_code');
     if (error) throw error;

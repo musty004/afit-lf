@@ -27,3 +27,6 @@
 | "Campus issue reporting is not switched on yet" | Campus Issues is off | Expected until AFIT approves it. The main administrator turns it on in **Settings**. |
 | A team member sees "Your role does not include this" | Their role doesn't cover that page | Change their role in **Team**, for example to Maintenance manager for Campus Issues. |
 | The public sees "We’ll be back shortly" | The temporary maintenance page is on | Turn it off in **Settings → Big switches**. |
+| Someone says the site won’t accept anything from them | Their phone or email address is blocked | Check **Blocked**. If it was a mistake, choose **Lift block**. |
+| No reminder emails about campus issues | Campus Issues is off, nothing is overdue, or the daily job isn’t scheduled | Check **Settings**, then that `cron-daily` runs (see `supabase/cron.sql.example`). |
+| The menu briefly shows an old setting after a change | The phone uses its saved copy of the public settings until the fresh ones arrive | It corrects itself within a second. Nothing private is saved. |

@@ -18,7 +18,7 @@ serve(async (req, body) => {
 
   const settings = await getSettings();
   const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'report',
-    settingNumber(settings, 'max_reports_per_day', 3));
+    settingNumber(settings, 'max_reports_per_day', 3), input.contact_email);
 
   if (input.kind === 'found' && settings.require_found_photo === true && input.photos.length === 0) {
     throw new HttpError(422, 'Please add a photo of the item', { photos: 'Add at least one photo' });

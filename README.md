@@ -21,13 +21,15 @@ A mobile-first web app where students, staff and visitors at AFIT can report los
 | Role | Can do |
 | --- | --- |
 | Main administrator | Everything, including settings, the team, categories, locations and the audit log |
-| Moderator | Posts, claims, possible matches, flags, expiring posts, handovers, QR tags and scans, posters, email log; can hide spam issues |
+| Moderator | Posts, claims, possible matches, flags, expiring posts, handovers, QR tags and scans, posters, email log, the block list; can hide spam issues |
 | Maintenance manager | Campus Issues only: status, assignment, urgency, internal notes, resolution photos, duplicates. Never sees lost-and-found contact details |
 | Read-only analyst | Dashboard numbers and charts only. Never sees names or contact details |
 
 - A command-centre overview: what needs attention, Campus Issues performance (open, critical, time to first response, time to fix), recovery numbers (returns, approval rate, average days to return, QR scans and recoveries) and charts
 - Big switches in Settings: **Campus Issues** (off by default) and a **temporary maintenance page** for the public
 - Record handovers with a required ID check (ID numbers are never stored); export posts as CSV (public fields only)
+- **Block list for repeat offenders.** Every claim, post and campus issue shows what else came from the same phone (for example "3 claims, 2 rejected"). Moderators can block that phone, and its email address, for 7, 30 or 90 days or until lifted. Blocked people get a polite refusal; networks are never blocked. Lift blocks under **Blocked**.
+- **Reminders for campus issues nobody has answered.** Issues waiting more than 48 hours for a first response (12 hours if critical) are listed on the dashboard, and the maintenance team gets one email each morning about them. Change the hours in Settings (`issue_reminder_hours`).
 
 ## How fraud and spam are kept down without logins
 
@@ -42,6 +44,7 @@ A mobile-first web app where students, staff and visitors at AFIT can report los
 - Private links are 43 random characters; only a salted SHA-256 hash is stored
 - Every team action is written to the audit log
 - Each team role reads only what it needs, enforced by Row Level Security in the database, not just by hiding buttons
+- Phones and email addresses that keep sending fake claims or posts can be blocked. Only salted hashes are kept; the team sees counts, never the hashes
 
 ## What makes it different
 
@@ -70,7 +73,7 @@ A mobile-first web app where students, staff and visitors at AFIT can report los
 | --- | --- |
 | Website | React 19, Vite, TypeScript, Tailwind CSS 4, React Router, Lucide icons, Recharts |
 | Database | Supabase PostgreSQL with Row Level Security on every table |
-| Server logic | 9 Supabase Edge Functions (Deno) |
+| Server logic | 9 Supabase Edge Functions (Deno), with a daily job for expiry, reminders and clean-up |
 | Storage | Supabase Storage: private report uploads, public approved photos, private Campus Issues uploads |
 | Offline | Service worker (Workbox via vite-plugin-pwa), IndexedDB drafts |
 | Staff sign-in | Supabase Auth (public sign-ups switched off) |
@@ -144,8 +147,9 @@ npm run lint:functions   # type-check the Edge Functions (needs Deno)
 
 Browser tests run against the demo build: `npm run build && npx vite preview --port 4173`, then
 `node e2e/demo-flow.mjs` (posting, claims, moderation, handovers), `node e2e/features.mjs`
-(matches, tickets, status cards, QR tags, posters) and `node e2e/upgrade.mjs` (step-by-step reports,
-offline drafts, browse, Campus Issues, roles, the maintenance page, and an accessibility scan with axe-core).
+(matches, tickets, status cards, QR tags, posters), `node e2e/upgrade.mjs` (step-by-step reports,
+offline drafts, browse, Campus Issues, roles, the maintenance page, and an accessibility scan with axe-core)
+and `node e2e/blocking.mjs` (block list, overdue issue reminders, saved settings).
 They need `playwright-core`, `axe-core` and Chrome.
 
 ## More

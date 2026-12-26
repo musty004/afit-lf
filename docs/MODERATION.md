@@ -29,9 +29,20 @@ For everyone on the team: the main administrator and moderators.
 - **Read-only analysts** see the numbers on the overview, nothing else.
 - Give each person the smallest role that fits, and switch off access as soon as someone leaves.
 
+## Repeat offenders and the block list
+
+- Every claim, post and campus issue shows what else came from the same phone, for example "From this phone: 4 claims (3 rejected)". Two or more rejections are highlighted.
+- Block only when it is clearly deliberate: repeated false claims, fake posts, scams or abuse. One honest mistake is not a reason.
+- Choose **Block this person**, write a short reason (only the team sees it) and pick how long: 7, 30 or 90 days, or until lifted. Start short.
+- Leave "Also block their email address" ticked unless the email looks shared.
+- Blocked people see: "We can’t accept this from you at the moment. If you think this is a mistake, speak to the hub team in person." If they come to you, check and lift the block under **Blocked** if it was a mistake.
+- Networks are never blocked, so a whole hostel is never shut out because of one person.
+- Every block and lift is written to the audit log.
+
 ## Campus Issues (once switched on)
 
 - Check new issues at least daily. Critical ones appear in red at the top of **Campus issues**.
+- Issues waiting more than 48 hours for a first response (12 hours if critical) are listed at the top, and the maintenance team gets one reminder email each morning. A quick "under review" clears it.
 - Move each issue along: Under review, Assigned (pick the person), In progress, Waiting for parts, Resolved, Closed.
 - Write a short **public note** for big steps. Reporters who left an email are told when it is in progress, resolved, or a duplicate.
 - Use **internal notes** for anything private (costs, names of workers, contractor details). They are never public.

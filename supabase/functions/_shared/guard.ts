@@ -32,13 +32,28 @@ export async function rateLimit(key: string, action: string, limit: number, wind
 
 export interface BotInput { turnstileToken: string; deviceId: string; website?: string }
 
-/** Runs the checks every public form needs. Returns the hashed identifiers. */
-export async function checkHuman(input: BotInput, ip: string, action: string, dailyLimit: number) {
+export const BLOCKED_MESSAGE =
+  'We can’t accept this from you at the moment. If you think this is a mistake, speak to the hub team in person.';
+
+/** Throws when the team has blocked this phone or email address. */
+export async function assertNotBlocked(deviceHash: string | null, email?: string | null) {
+  const emailHash = email ? await hashIdentifier('email', email.trim().toLowerCase()) : null;
+  const { data, error } = await db().rpc('is_blocked', { p_device: deviceHash, p_email: emailHash });
+  if (error) throw error;
+  if (data === true) throw new HttpError(403, BLOCKED_MESSAGE);
+}
+
+/**
+ * Runs the checks every public form needs. Returns the hashed identifiers.
+ * Pass the email the person typed, if any, so a blocked address is refused too.
+ */
+export async function checkHuman(input: BotInput, ip: string, action: string, dailyLimit: number, email?: string | null) {
   const deviceHash = await hashIdentifier('device', input.deviceId);
   const ipHash = await hashIdentifier('ip', ip);
   if (!(await verifyTurnstile(input.turnstileToken, ip))) {
     throw new HttpError(400, 'The security check failed. Please refresh the page and try again.');
   }
+  await assertNotBlocked(deviceHash, email);
   await rateLimit(deviceHash, action, dailyLimit, 86400);
   // A whole hostel can share one network, so the network limit is more generous.
   await rateLimit(ipHash, action, dailyLimit * 5, 86400);

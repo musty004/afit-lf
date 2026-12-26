@@ -6,6 +6,7 @@ import { ACTIVE_STATUSES, addDays, type LfStatus } from '../_shared/logic.ts';
 import { audit, db, getSettings, must, settingNumber } from '../_shared/db.ts';
 import { requireStaff } from '../_shared/staff.ts';
 import { listingUrl, sendEmail } from '../_shared/email.ts';
+import { hashIdentifier } from '../_shared/crypto.ts';
 
 interface ReportRow {
   id: string; ref_code: string; kind: 'lost' | 'found'; status: LfStatus; title: string;
@@ -272,6 +273,46 @@ serve(async (req, body) => {
       const r = await loadReport(input.reportId);
       must(await db().from('flags').update({ resolved_at: now, resolved_by: staff.id }).eq('report_id', r.id).is('resolved_at', null));
       await audit(actor, 'resolve_flags', 'lf_reports', r.id, { ref: r.ref_code });
+      return { ok: true };
+    }
+
+    case 'block': {
+      // Find the phone (and email, if any) behind the claim, post or issue. Only hashes are kept.
+      let deviceHash: string | null = null; let email: string | null = null; let ref: string | null = null;
+      if (input.source_type === 'claim') {
+        const c = must(await db().from('lf_claims').select('ref_code, device_hash, claimant_email').eq('id', input.source_id).maybeSingle());
+        if (c) { deviceHash = c.device_hash; email = c.claimant_email; ref = c.ref_code; }
+      } else if (input.source_type === 'report') {
+        const r = must(await db().from('lf_reports').select('ref_code, lf_private(device_hash, contact_email)').eq('id', input.source_id).maybeSingle());
+        // deno-lint-ignore no-explicit-any
+        const p = (r as any)?.lf_private as { device_hash: string | null; contact_email: string | null } | null;
+        if (r) { deviceHash = p?.device_hash ?? null; email = p?.contact_email ?? null; ref = r.ref_code; }
+      } else {
+        const i = must(await db().from('issues').select('ref_code, issue_private(device_hash, contact_email)').eq('id', input.source_id).maybeSingle());
+        // deno-lint-ignore no-explicit-any
+        const p = (i as any)?.issue_private as { device_hash: string | null; contact_email: string | null } | null;
+        if (i) { deviceHash = p?.device_hash ?? null; email = p?.contact_email ?? null; ref = i.ref_code; }
+      }
+      if (!ref) throw new HttpError(404, 'We could not find that');
+      const emailHash = input.include_email && email ? await hashIdentifier('email', email.trim().toLowerCase()) : null;
+      if (!deviceHash && !emailHash) {
+        throw new HttpError(409, 'There is no phone or email to block for this one. Its personal details may already have been removed.');
+      }
+      const expires = input.days ? addDays(new Date(), input.days).toISOString() : null;
+      const created = must(await db().from('blocks').insert({
+        device_hash: deviceHash, email_hash: emailHash, reason: input.reason,
+        source_type: input.source_type, source_ref: ref, created_by: staff.id, expires_at: expires,
+      }).select('id').single());
+      await audit(actor, 'block', 'blocks', (created as { id: string }).id,
+        { source: input.source_type, ref, days: input.days, email: Boolean(emailHash) });
+      return { ok: true };
+    }
+
+    case 'unblock': {
+      const b = must(await db().from('blocks').select('id, source_ref, lifted_at').eq('id', input.blockId).maybeSingle());
+      if (!b) throw new HttpError(404, 'Block not found');
+      if (!b.lifted_at) must(await db().from('blocks').update({ lifted_at: now, lifted_by: staff.id }).eq('id', b.id));
+      await audit(actor, 'unblock', 'blocks', b.id, { ref: b.source_ref });
       return { ok: true };
     }
   }

@@ -1,8 +1,9 @@
-// Run once a day (see README): expires old posts, sends renewal reminders and removes old personal data.
+// Run once a day (see README): expires old posts, sends renewal reminders, reminds the maintenance
+// team about campus issues nobody has answered, and removes old personal data.
 import { HttpError, serve } from '../_shared/http.ts';
-import { db, must } from '../_shared/db.ts';
+import { db, getSettings, must, settingNumber } from '../_shared/db.ts';
 import { safeEqual } from '../_shared/crypto.ts';
-import { listingUrl, sendEmail } from '../_shared/email.ts';
+import { dashboardUrl, listingUrl, sendEmail } from '../_shared/email.ts';
 
 serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET') ?? '';
@@ -53,5 +54,46 @@ serve(async (req) => {
   const { data: tagScansCleared, error: e3 } = await db().rpc('purge_tag_scans');
   if (e3) throw e3;
 
-  return { expired, reminded, purged, photosRemoved: archived?.length ?? 0, tagScansCleared };
+  const issueReminders = await remindOverdueIssues();
+
+  return { expired, reminded, purged, photosRemoved: archived?.length ?? 0, tagScansCleared, issueReminders };
 });
+
+/** One email per maintenance manager and administrator listing campus issues still waiting for a first response. */
+async function remindOverdueIssues(): Promise<number> {
+  const settings = await getSettings();
+  if (settings.issues_enabled !== true) return 0;
+  const hours = settingNumber(settings, 'issue_reminder_hours', 48);
+  const now = Date.now();
+  const open = must(await db().from('issues')
+    .select('ref_code, title, urgency, created_at')
+    .eq('hidden', false).is('first_response_at', null).in('status', ['submitted', 'under_review'])
+    .lt('created_at', new Date(now - (hours / 4) * 3600000).toISOString())
+    .order('created_at', { ascending: true }).limit(200));
+  const overdue = (open ?? []).filter((i) =>
+    now - new Date(i.created_at).getTime() > (i.urgency === 'critical' ? hours / 4 : hours) * 3600000)
+    .sort((a, b) => Number(b.urgency === 'critical') - Number(a.urgency === 'critical'));
+  if (!overdue.length) return 0;
+
+  const team = must(await db().from('admins').select('email').eq('is_active', true).in('role', ['admin', 'maintenance']));
+  const critical = overdue.filter((i) => i.urgency === 'critical').length;
+  const lines = overdue.slice(0, 15).map((i) => {
+    const waited = Math.floor((now - new Date(i.created_at).getTime()) / 3600000);
+    const age = waited >= 48 ? `${Math.floor(waited / 24)} days` : `${waited} hours`;
+    return `${i.urgency === 'critical' ? 'CRITICAL: ' : ''}${i.title} (${i.ref_code}), waiting ${age}`;
+  });
+  if (overdue.length > 15) lines.push(`…and ${overdue.length - 15} more.`);
+  for (const a of team ?? []) {
+    await sendEmail({
+      to: a.email, template: 'issue_reminder',
+      subject: `${critical ? `${critical} critical, ` : ''}${overdue.length} campus issue${overdue.length === 1 ? '' : 's'} waiting for a response`,
+      heading: 'Campus issues waiting for a first response',
+      paragraphs: [
+        'These reports have not had a reply yet. Even a quick "under review" tells the student someone has seen it.',
+        ...lines,
+      ],
+      button: { label: 'Open Campus issues', url: dashboardUrl('/issues') },
+    });
+  }
+  return overdue.length;
+}

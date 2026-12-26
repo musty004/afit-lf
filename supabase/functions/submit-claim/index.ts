@@ -12,7 +12,7 @@ serve(async (req, body) => {
 
   const settings = await getSettings();
   const { deviceHash, ipHash } = await checkHuman(input, clientIp(req), 'claim',
-    settingNumber(settings, 'max_claims_per_day', 5));
+    settingNumber(settings, 'max_claims_per_day', 5), input.claimant_email);
 
   const report = must(await db().from('lf_reports')
     .select('id, kind, status, title, approved_at, archived_at')

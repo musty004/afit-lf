@@ -28,8 +28,8 @@ export function hashToken(token: string): Promise<string> {
   return sha256Hex(`token:${pepper()}:${token}`);
 }
 
-/** Hash used for rate limits and flags, so raw IPs and device IDs are never stored. */
-export function hashIdentifier(kind: 'ip' | 'device', value: string): Promise<string> {
+/** Hash used for rate limits, flags and blocks, so raw IPs, device IDs and blocked emails are never stored. */
+export function hashIdentifier(kind: 'ip' | 'device' | 'email', value: string): Promise<string> {
   return sha256Hex(`${kind}:${pepper()}:${value}`);
 }
 

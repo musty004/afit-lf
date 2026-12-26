@@ -12,6 +12,7 @@ import { api, type AdminClaim } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { useAsync } from '@/lib/hooks';
 import { AdminHeader } from './AdminApp';
+import { DevicePanel } from './Blocking';
 
 export function ClaimsPage() {
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -88,6 +89,7 @@ export function ClaimCard({ claim: c, onDone, hideReport, onOpen }: { claim: Adm
       </div>
       {c.info_request && <p className="mt-3 text-sm"><span className="font-semibold">You asked:</span> {c.info_request}</p>}
       {c.admin_note && <p className="mt-1 text-sm"><span className="font-semibold">Internal note:</span> {c.admin_note}</p>}
+      <DevicePanel type="claim" id={c.id} refCode={c.ref_code} />
 
       {open && (
         <div className="mt-4 flex flex-wrap gap-2">

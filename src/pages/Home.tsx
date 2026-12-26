@@ -223,7 +223,7 @@ export function Home() {
             <HeartHandshake className="h-8 w-8 text-brand" aria-hidden="true" />
             <h2 className="mt-3 text-xl font-extrabold">Why honesty matters here</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
-              Every claim is checked against a detail only the real owner knows, and every handover needs an ID. A false claim gets nowhere. Honest reports are what get things home, and the next lost item could be yours.
+              Every claim is checked against a detail only the real owner knows, and every handover needs an ID. A false claim gets nowhere, and repeat offenders are blocked. Honest reports are what get things home, and the next lost item could be yours.
             </p>
           </div>
         </section>

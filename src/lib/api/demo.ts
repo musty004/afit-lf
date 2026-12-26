@@ -14,7 +14,7 @@ import {
   ApiError, type AdminClaim, type AdminReportDetail, type AdminReportRow, type Api, type AuditEntry, type Category,
   type DashboardStats, type EmailLogEntry, type Handover, type Location, type ManageView, type MatchItem, type MatchQuery,
   type PublicReport, type SettingRow, type StaffMember, type TagView, type AdminIssue, type IssueUpdate, type MatchPair,
-  type PublicIssue, type UploadProgress,
+  type PublicIssue, type UploadProgress, type BlockRow, type DeviceHistory,
 } from './types';
 
 interface DemoReport {
@@ -35,7 +35,11 @@ interface Store {
   categories: Category[]; locations: Location[]; settings: SettingRow[]; reports: DemoReport[];
   claims: AdminClaim[]; flags: DemoFlag[]; handovers: Handover[]; audit: AuditEntry[]; staff: StaffMember[];
   signedIn: string | null; seq: number; tags: DemoTag[]; emails: EmailLogEntry[]; issues: DemoIssue[];
+  blocks?: DemoBlock[];
+  /** Which phone sent each claim, post or issue, keyed "claim:id". The live site stores a hash instead. */
+  devices?: Record<string, string>;
 }
+interface DemoBlock extends BlockRow { device: string | null; email: string | null }
 
 const KEY = 'lfhub-demo-v4';
 const listeners = new Set<() => void>();
@@ -77,6 +81,7 @@ function seed(): Store {
     { key: 'issues_enabled', value: false, is_public: true, description: 'Show Campus Issues (maintenance reporting). Turn on only after formal approval' },
     { key: 'max_issues_per_day', value: 5, is_public: false, description: 'Campus issues one phone can report per day' },
     { key: 'emergency_contact', value: '', is_public: true, description: 'Campus security or emergency number, shown on the issue form (for example: Campus security 0800 000 0000)' },
+    { key: 'issue_reminder_hours', value: 48, is_public: false, description: 'Hours a campus issue can wait without a first response before the maintenance team gets a daily reminder (critical issues: a quarter of this)' },
     { key: 'site_paused', value: false, is_public: true, description: 'Show a temporary maintenance page to the public (the team dashboard still works)' },
     { key: 'site_paused_message', value: 'We are making some improvements. Please check back soon.', is_public: true, description: 'Message on the temporary maintenance page' },
   ];
@@ -139,7 +144,7 @@ function seed(): Store {
   const issues: DemoIssue[] = [
     issue(2041, 'Security light off behind the library', 'lighting', 1, 'The security light on the path behind the library has been off for three nights. The path is very dark.', 'high', 'in_progress', 4),
     issue(2057, 'Leaking tap in hostel washroom', 'plumbing', 6, 'The second tap in the ground-floor washroom keeps running. Water is being wasted all day.', 'normal', 'resolved', 9),
-    issue(2063, 'Blocked drain near the cafeteria', 'drainage', 3, 'The drain by the cafeteria entrance is blocked and floods the walkway when it rains.', 'high', 'submitted', 1),
+    issue(2063, 'Blocked drain near the cafeteria', 'drainage', 3, 'The drain by the cafeteria entrance is blocked and floods the walkway when it rains.', 'high', 'submitted', 3),
   ];
   const tags: DemoTag[] = [{
     id: uid(), code: 'TG-K7M3QX', label: 'Casio calculator', note: 'Please drop it at the library front desk. Thank you!',
@@ -152,7 +157,12 @@ function seed(): Store {
 function load(): Store {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as Store;
+    if (raw) {
+      const saved = JSON.parse(raw) as Store;
+      // Settings added after this browser first opened the demo.
+      for (const row of seed().settings) if (!saved.settings.some((x) => x.key === row.key)) saved.settings.push(row);
+      return saved;
+    }
   } catch { /* storage unavailable */ }
   return seed();
 }
@@ -258,6 +268,26 @@ function requireMe(adminOnly = false): StaffMember {
   if (adminOnly && m.role !== 'admin') throw new ApiError('Only the main administrator can do this', 403);
   return m;
 }
+const BLOCKED = 'We can’t accept this from you at the moment. If you think this is a mistake, speak to the hub team in person.';
+function remember(type: BlockRow['source_type'], id: string, device: string) { (store.devices ??= {})[`${type}:${id}`] = device; }
+function emailOf(type: BlockRow['source_type'], id: string): string | null {
+  if (type === 'claim') return store.claims.find((c) => c.id === id)?.claimant_email ?? null;
+  if (type === 'report') return store.reports.find((r) => r.id === id)?.private.contact_email ?? null;
+  return store.issues.find((i) => i.id === id)?.private?.contact_email ?? null;
+}
+/** The phone behind a claim, post or issue. Sample data has no phone, so its email stands in. */
+function deviceOf(type: BlockRow['source_type'], id: string): string | null {
+  const d = store.devices?.[`${type}:${id}`];
+  if (d) return d;
+  const e = emailOf(type, id);
+  return e ? `sample:${e.toLowerCase()}` : null;
+}
+function activeBlock(b: DemoBlock) { return !b.lifted_at && (!b.expires_at || b.expires_at > iso(new Date())); }
+function assertNotBlocked(device: string | null, email?: string | null) {
+  const e = email?.trim().toLowerCase() || null;
+  if ((store.blocks ?? []).some((b) => activeBlock(b) && ((device && b.device === device) || (e && b.email === e)))) throw new ApiError(BLOCKED, 403);
+}
+
 function find(id: string): DemoReport {
   const r = store.reports.find((x) => x.id === id);
   if (!r) throw new ApiError('Report not found', 404);
@@ -338,6 +368,7 @@ export const demoApi: Api = {
     const parsed = issueSubmitSchema.safeParse({ action: 'submit', ...v, location_id: v.location_id || null, category: v.category || undefined, media: files.map((f) => ({ type: f.type, size: f.size })), ...proof });
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
     const d = parsed.data;
+    assertNotBlocked(proof.deviceId, d.contact_email);
     await fakeUpload(files, onProgress);
     let n = 0;
     do { n = 2000 + Math.floor(Math.random() * 7999); } while (store.issues.some((i) => i.ref_code === `IS-${n}`));
@@ -353,6 +384,7 @@ export const demoApi: Api = {
     });
     for (const t of store.staff.filter((x) => x.is_active && ['admin', 'maintenance'].includes(x.role))) demoEmail(t.email, 'issue_new', `${d.urgency === 'critical' ? 'CRITICAL: ' : d.urgency === 'high' ? 'Urgent: ' : ''}New campus issue IS-${n}: ${d.title}`);
     if (!d.anonymous && d.contact_email) demoEmail(d.contact_email, 'issue_received', `We received your report IS-${n}`);
+    remember('issue', store.issues[0].id, proof.deviceId);
     save();
     return { refCode: `IS-${n}`, uploadErrors: 0 };
   },
@@ -362,6 +394,7 @@ export const demoApi: Api = {
     const parsed = reportInputSchema.safeParse({ ...v, photos: photos.map((p) => ({ type: p.type, size: p.size })), ...proof });
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
     const d = parsed.data;
+    assertNotBlocked(proof.deviceId, d.contact_email);
     const ref = nextRef('LF');
     const token = Array.from(crypto.getRandomValues(new Uint8Array(43)), (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b % 64]).join('');
     store.reports.unshift({
@@ -374,6 +407,7 @@ export const demoApi: Api = {
       photos: await Promise.all(photos.map(blobToDataUrl)), notify_matches: d.notify_matches,
     });
     if (d.contact_email) demoEmail(d.contact_email, 'report_received', `We received your ${d.kind} item report (${ref})`);
+    remember('report', store.reports[0].id, proof.deviceId);
     save();
     return { refCode: ref, manageUrl: `${location.origin}/manage/${ref}#t=${token}`, photoErrors: 0 };
   },
@@ -381,6 +415,7 @@ export const demoApi: Api = {
     await wait(500);
     const parsed = claimInputSchema.safeParse({ ...v, ...proof });
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    assertNotBlocked(proof.deviceId, parsed.data.claimant_email);
     const r = store.reports.find((x) => x.ref_code === parsed.data.report_ref);
     if (!r || !isPublic(r)) throw new ApiError('We could not find that item', 404);
     if (!CLAIMABLE_STATUSES.includes(r.status)) throw new ApiError('This item is no longer taking claims', 409);
@@ -393,6 +428,7 @@ export const demoApi: Api = {
       info_request: null, admin_note: null, created_at: iso(new Date()), decided_at: null,
     });
     r.status = statusAfterClaim(r.status);
+    remember('claim', store.claims[0].id, proof.deviceId);
     save();
     return { refCode: ref };
   },
@@ -400,6 +436,7 @@ export const demoApi: Api = {
     await wait(300);
     const r = store.reports.find((x) => x.ref_code === ref);
     if (!r) throw new ApiError('We could not find that item', 404);
+    assertNotBlocked(proof.deviceId);
     if (!store.flags.some((f) => f.report_id === r.id && f.device === proof.deviceId)) {
       store.flags.push({ id: uid(), report_id: r.id, reason, details: details || null, device: proof.deviceId, created_at: iso(new Date()), resolved_at: null });
     }
@@ -425,6 +462,7 @@ export const demoApi: Api = {
     await wait(500);
     const parsed = tagCreateSchema.safeParse({ action: 'create', ...v, category_id: v.category_id || null, ...proof });
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    assertNotBlocked(proof.deviceId, parsed.data.owner_email);
     const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
     let code = '';
     do { code = 'TG-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % alphabet.length]).join(''); } while (findTag(code));
@@ -439,6 +477,7 @@ export const demoApi: Api = {
     await wait(500);
     const parsed = tagScanSchema.safeParse({ action: 'scan', ...v, location_id: v.location_id || null, ...proof });
     if (!parsed.success) throw new ApiError('Please check the highlighted fields', 422, fieldErrors(parsed.error));
+    assertNotBlocked(proof.deviceId);
     const t = findTag(parsed.data.code);
     if (!t || !t.is_active) throw new ApiError('This tag is switched off or does not exist. You can still post the item as found.', 404);
     const d = parsed.data;
@@ -600,6 +639,29 @@ export const demoApi: Api = {
     async action(a) {
       const m = requireMe(); await wait(250);
       const now = iso(new Date());
+      if (a.action === 'block' || a.action === 'unblock') {
+        if (!['admin', 'moderator'].includes(m.role)) throw new ApiError('Your role does not include this', 403);
+        store.blocks ??= [];
+        if (a.action === 'unblock') {
+          const b = store.blocks.find((x) => x.id === a.blockId);
+          if (!b) throw new ApiError('Block not found', 404);
+          b.lifted_at ??= now;
+          audit('unblock', 'blocks', b.id, { ref: b.source_ref });
+        } else {
+          const ref = a.source_type === 'claim' ? store.claims.find((c) => c.id === a.source_id)?.ref_code
+            : a.source_type === 'report' ? store.reports.find((r) => r.id === a.source_id)?.ref_code
+            : store.issues.find((i) => i.id === a.source_id)?.ref_code;
+          if (!ref) throw new ApiError('We could not find that', 404);
+          const device = store.devices?.[`${a.source_type}:${a.source_id}`] ?? deviceOf(a.source_type, a.source_id);
+          const email = a.include_email ? emailOf(a.source_type, a.source_id)?.toLowerCase() ?? null : null;
+          if (!device && !email) throw new ApiError('There is no phone or email to block for this one. Its personal details may already have been removed.', 409);
+          const id = uid();
+          store.blocks.unshift({ id, device, email, reason: a.reason, source_type: a.source_type, source_ref: ref, created_by_name: m.full_name, created_at: now, expires_at: a.days ? iso(addDays(new Date(), a.days)) : null, lifted_at: null });
+          audit('block', 'blocks', id, { source: a.source_type, ref, days: a.days });
+        }
+        save();
+        return;
+      }
       switch (a.action) {
         case 'approve_report': {
           const r = find(a.reportId); r.status = 'approved'; r.approved_at ??= now; r.expires_at = iso(addDays(new Date(), Number(setting('expiry_days') ?? 60))); r.rejection_reason = null;
@@ -758,6 +820,37 @@ export const demoApi: Api = {
     async listTags() {
       requireMe();
       return (store.tags ?? []).map((t) => ({ id: t.id, code: t.code, label: t.label, owner_name: t.owner_name, owner_email: t.owner_email, is_active: t.is_active, scan_count: t.scan_count, last_scanned_at: t.last_scanned_at, created_at: t.created_at }));
+    },
+    async listBlocks() {
+      const m = requireMe();
+      if (!['admin', 'moderator'].includes(m.role)) throw new ApiError('Your role does not include this', 403);
+      await wait(120);
+      return (store.blocks ?? []).map(({ device: _d, email: _e, ...b }) => b);
+    },
+    async deviceHistory(type, id): Promise<DeviceHistory> {
+      const m = requireMe();
+      if (!['admin', 'moderator'].includes(m.role)) throw new ApiError('Not allowed', 403);
+      const dev = deviceOf(type, id);
+      if (!dev) return { known: false };
+      const claims = store.claims.filter((c) => deviceOf('claim', c.id) === dev);
+      const reports = store.reports.filter((r) => deviceOf('report', r.id) === dev);
+      return {
+        known: true, claims: claims.length, rejected_claims: claims.filter((c) => c.status === 'rejected').length,
+        reports: reports.length, rejected_reports: reports.filter((r) => r.status === 'rejected').length,
+        flags_sent: store.flags.filter((f) => f.device === dev).length,
+        blocked: (store.blocks ?? []).some((b) => activeBlock(b) && b.device === dev),
+      };
+    },
+    async overdueIssues() {
+      const m = requireMe();
+      if (!['admin', 'moderator', 'maintenance'].includes(m.role)) throw new ApiError('Not allowed', 403);
+      const hours = Number(setting('issue_reminder_hours') ?? 48) || 48;
+      const now = Date.now();
+      return (store.issues ?? [])
+        .filter((i) => !i.hidden && !i.first_response_at && ['submitted', 'under_review'].includes(i.status))
+        .map((i) => ({ id: i.id, ref_code: i.ref_code, title: i.title, urgency: i.urgency, created_at: i.created_at, hours_waiting: Math.floor((now - Date.parse(i.created_at)) / 3600000) }))
+        .filter((i) => i.hours_waiting >= (i.urgency === 'critical' ? hours / 4 : hours))
+        .sort((a, b) => Number(b.urgency === 'critical') - Number(a.urgency === 'critical') || a.created_at.localeCompare(b.created_at));
     },
     async setTagActive(id, active) {
       if (requireMe().role !== 'admin') throw new ApiError('Only the main administrator can switch tags off', 403);

@@ -109,7 +109,7 @@ const TOPICS: Topic[] = [
     <p>Posts close automatically after 60 days. We email a reminder a few days before, and you can renew from your private link. Returned items show “Returned” and leave the search results. Personal details are deleted automatically some months after a post ends.</p>
   </> },
   { id: 'abuse', Icon: Flag, title: 'Reporting abuse', body: <>
-    <p>Every post has “Report this post”. If several different people report the same post, it is hidden automatically until a moderator checks it. Fake posts, scams and false claims are rejected. Daily limits per phone stop anyone flooding the hub.</p>
+    <p>Every post has “Report this post”. If several different people report the same post, it is hidden automatically until a moderator checks it. Fake posts, scams and false claims are rejected, and the team can block a phone or email address that keeps sending them. Daily limits per phone stop anyone flooding the hub.</p>
   </> },
   { id: 'issues', Icon: Wrench, title: 'How campus maintenance reporting works', issues: true, body: <>
     <p>Report broken lights, leaks, damaged paths, unsafe areas and more, with an urgency level and optional photos or a short video. The maintenance team reviews each report, assigns it, and updates its status (under review, assigned, in progress, waiting for parts, resolved). The public timeline shows each step; internal notes and your contact details are never public.</p>
@@ -136,7 +136,7 @@ const FAQ: { q: string; a: ReactNode; issues?: boolean }[] = [
   { q: 'How do I prove an item belongs to me?', a: 'Describe it in detail and answer the secret question set by the finder, such as the lock-screen picture or what is inside. Then show your ID at the handover.' },
   { q: 'Can I edit my report?', a: 'Yes, with the private link you got after posting. Edits to the public text are checked again before they go live.' },
   { q: 'How long will my report stay active?', a: '60 days. We email you before it closes, and you can renew it from your private link.' },
-  { q: 'How are false claims handled?', a: 'A moderator checks every claim against the hidden detail. Wrong or vague claims are rejected, and an item is only handed over after an ID check, so a false claim gets nowhere.' },
+  { q: 'How are false claims handled?', a: 'A moderator checks every claim against the hidden detail. Wrong or vague claims are rejected, and an item is only handed over after an ID check, so a false claim gets nowhere. Moderators can see when the same phone keeps making claims, and can block it.' },
   { q: 'What happens to an ID card?', a: 'Its photos are never published. Hand it to the team; the owner is contacted and collects it after proving who they are.' },
   { q: 'What if I have no internet?', a: 'Start your report anyway. It is saved on your phone and the hub tells you when you can send it. You can also read this guide and see items you opened before.' },
   { q: 'Can I delete my information?', a: <>Close your post with your private link, or ask the team through the <Link to="/contact" className={a}>contact page</Link> and we will remove your details within 7 days. Personal details are also deleted automatically after a while.</> },

@@ -74,6 +74,17 @@ export interface AdminIssue extends PublicIssue {
   private: { anonymous: boolean; contact_name: string | null; contact_email: string | null; contact_phone: string | null } | null;
 }
 export interface AdminIssueDetail extends AdminIssue { updates: IssueUpdate[]; media: { url: string; kind: string }[] }
+/** A block on a phone (and optionally an email). Hashes never reach the browser. */
+export interface BlockRow {
+  id: string; reason: string; source_type: 'claim' | 'report' | 'issue'; source_ref: string | null;
+  created_by_name: string | null; created_at: string; expires_at: string | null; lifted_at: string | null;
+}
+/** What else came from the same phone, as counts only. */
+export interface DeviceHistory {
+  known: boolean; claims?: number; rejected_claims?: number; reports?: number; rejected_reports?: number;
+  flags_sent?: number; blocked?: boolean;
+}
+export interface OverdueIssue { id: string; ref_code: string; title: string; urgency: IssueUrgency; created_at: string; hours_waiting: number }
 export interface TagScanRow { code: string; label: string; created_at: string; place: string | null; message: string | null }
 
 /** Called while files upload: done and total bytes across all files. */
@@ -198,6 +209,9 @@ export interface AdminApi {
   addIssueEvidence(id: string, files: File[]): Promise<void>;
   listAssignable(): Promise<StaffMember[]>;
   setTagActive(id: string, active: boolean): Promise<void>;
+  listBlocks(): Promise<BlockRow[]>;
+  deviceHistory(type: BlockRow['source_type'], id: string): Promise<DeviceHistory>;
+  overdueIssues(): Promise<OverdueIssue[]>;
 }
 
 export interface AuthApi {

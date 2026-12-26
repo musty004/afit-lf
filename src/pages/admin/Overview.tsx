@@ -9,6 +9,7 @@ import { useAsync } from '@/lib/hooks';
 import { useThemeColors } from '@/lib/theme';
 import { AdminHeader, useStaff } from './AdminApp';
 import { StatCard } from './shared';
+import { OverdueIssues } from './IssuesAdmin';
 
 export function Overview() {
   const c = useThemeColors(['line', 'brand', 'found', 'muted', 'surface', 'ink']);
@@ -42,6 +43,7 @@ export function Overview() {
       {maint && (
         <section aria-label="Maintenance" className="mb-8">
           <h2 className="mb-3 text-lg font-bold">Campus issues</h2>
+          {me.role !== 'analyst' && <OverdueIssues />}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
             <StatCard label="Open" value={s.issues.open} to={me.role !== 'analyst' ? '/admin/issues' : undefined} />
             <StatCard label="New, not reviewed" value={s.issues.new} tone={s.issues.new ? 'warn' : 'neutral'} to={me.role !== 'analyst' ? '/admin/issues' : undefined} />

@@ -1,5 +1,5 @@
 import {
-  BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScanLine, ScrollText, Settings, Sparkles, Tags, Users, Wrench, X, Printer, QrCode } from 'lucide-react';
+  Ban, BarChart3, ClipboardCheck, Clock, Flag, Handshake, Inbox, LogOut, Mail, MapPin, Menu, ScanLine, ScrollText, Settings, Sparkles, Tags, Users, Wrench, X, Printer, QrCode } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Logo';
@@ -11,6 +11,7 @@ import { TextField } from '@/components/ui/Field';
 import { PageLoader } from '@/components/ui/Spinner';
 import { api, type StaffMember, type StaffRole } from '@/lib/api';
 import { MatchesAdminPage, TagScansPage } from './Command';
+import { BlockedPage } from './Blocking';
 import { IssueAdminDetailPage, IssuesAdminPage } from './IssuesAdmin';
 import { isDemo } from '@/lib/config';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -123,6 +124,7 @@ const NAV: { to: string; label: string; Icon: typeof Inbox; roles: StaffRole[]; 
   { to: '/admin/locations', label: 'Locations', Icon: MapPin, roles: ADMIN, group: 'Setup' },
   { to: '/admin/staff', label: 'Team', Icon: Users, roles: ADMIN, group: 'Setup' },
   { to: '/admin/settings', label: 'Settings', Icon: Settings, roles: ADMIN, group: 'Setup' },
+  { to: '/admin/blocked', label: 'Blocked', Icon: Ban, roles: MOD, group: 'Records' },
   { to: '/admin/emails', label: 'Email log', Icon: Mail, roles: MOD, group: 'Records' },
   { to: '/admin/audit', label: 'Audit log', Icon: ScrollText, roles: ADMIN, group: 'Records' },
 ];
@@ -176,6 +178,7 @@ function Shell() {
             <Route path="scans" element={<TagScansPage />} />
             <Route path="posters" element={<PostersAdminPage />} />
             <Route path="emails" element={<EmailsPage />} />
+            <Route path="blocked" element={<BlockedPage />} />
           </>}
           {can('issues') && <>
             <Route path="issues" element={<IssuesAdminPage />} />

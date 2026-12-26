@@ -8,6 +8,7 @@ import {
   type AuditEntry, type BotProof, type Category, type DashboardStats, type EmailLogEntry, type Handover, type Location,
   type PublicReport, type SettingRow, type MatchItem, type TagPublic, type AdminTag, type PublicStats, type MatchPair,
   type PublicIssue, type IssueUpdate, type UploadProgress, type AdminIssue, type StaffMember, type TagScanRow,
+  type BlockRow, type DeviceHistory, type OverdueIssue,
 } from './types';
 
 let client: SupabaseClient | null = null;
@@ -230,6 +231,23 @@ const admin: AdminApi = {
       .order('created_at', { ascending: false }).limit(300)) ?? []) as AdminTag[];
   },
   async setTagActive(id, active) { check(await supabase().from('tags').update({ is_active: active }).eq('id', id)); },
+  async listBlocks() {
+    const rows = check(await supabase().from('blocks')
+      .select('id, reason, source_type, source_ref, created_at, expires_at, lifted_at, creator:admins!blocks_created_by_fkey(full_name)')
+      .order('created_at', { ascending: false }).limit(200)) ?? [];
+    type Row = Omit<BlockRow, 'created_by_name'> & { creator: { full_name: string } | null };
+    return (rows as unknown as Row[]).map(({ creator, ...b }) => ({ ...b, created_by_name: creator?.full_name ?? null }));
+  },
+  async deviceHistory(type, id) {
+    const { data, error } = await supabase().rpc('device_history', { p_type: type, p_id: id });
+    if (error) throw new ApiError(error.message);
+    return (data ?? { known: false }) as DeviceHistory;
+  },
+  async overdueIssues() {
+    const { data, error } = await supabase().rpc('overdue_issues');
+    if (error) throw new ApiError(error.message);
+    return (data ?? []) as OverdueIssue[];
+  },
   async listTagScans() {
     const r = check(await supabase().from('tag_scans').select('created_at, location_detail, message, locations(name), tags(code, label)')
       .order('created_at', { ascending: false }).limit(100)) as Record<string, any>[];

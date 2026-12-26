@@ -19,6 +19,7 @@ import { useAsync } from '@/lib/hooks';
 import { AdminHeader, useStaff } from './AdminApp';
 import { ClaimCard } from './Claims';
 import { ReportTable, download, toCsv } from './shared';
+import { DevicePanel } from './Blocking';
 
 const TABS: (LfStatus | 'all')[] = ['pending', 'approved', 'claimed', 'under_review', 'handover_arranged', 'hidden', 'returned', 'rejected', 'expired', 'closed', 'all'];
 
@@ -156,6 +157,7 @@ export function ReportDetailPage() {
               [r.kind === 'lost' ? 'Identifying marks' : 'Other details', r.private.private_details],
             ]} />
           ) : <p className="text-sm text-muted">Personal details have been removed under the retention policy.</p>}
+          <DevicePanel type="report" id={r.id} refCode={r.ref_code} />
         </Card>
       </div>
 

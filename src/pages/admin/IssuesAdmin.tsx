@@ -13,9 +13,32 @@ import { useAsync } from '@/lib/hooks';
 import { compressImage } from '@/lib/image';
 import { ISSUE_CATEGORY, ISSUE_STATUS, ISSUE_URGENCY, IssueStatusBadge, UrgencyBadge } from '@/lib/issues';
 import { AdminHeader, useStaff } from './AdminApp';
+import { DevicePanel } from './Blocking';
 import { StatCard } from './shared';
 
 const canRun = (role: string) => role === 'admin' || role === 'maintenance';
+
+function waited(hours: number) { return hours >= 48 ? `${Math.floor(hours / 24)} days` : `${hours} hours`; }
+
+/** Issues still waiting for a first response for too long. The maintenance team also gets these by email each morning. */
+export function OverdueIssues() {
+  const { data } = useAsync(() => api.admin.overdueIssues(), []);
+  if (!data?.length) return null;
+  return (
+    <Alert tone="warning" className="mb-5" title={`${data.length} campus issue${data.length === 1 ? ' is' : 's are'} still waiting for a first response`}>
+      <p>Even a quick “under review” tells the reporter someone has seen it.</p>
+      <ul className="mt-2 space-y-1">
+        {data.slice(0, 5).map((i) => (
+          <li key={i.id}>
+            <Link to={`/admin/issues/${i.id}`} className="font-semibold underline">{i.urgency === 'critical' ? 'Critical: ' : ''}{i.title}</Link>
+            <span className="text-sm"> ({i.ref_code}), waiting {waited(i.hours_waiting)}</span>
+          </li>
+        ))}
+        {data.length > 5 && <li className="text-sm">…and {data.length - 5} more.</li>}
+      </ul>
+    </Alert>
+  );
+}
 
 export function IssuesAdminPage() {
   const me = useStaff();
@@ -46,6 +69,7 @@ export function IssuesAdminPage() {
           The public cannot see or report issues yet. {me.role === 'admin' ? <>Turn it on in <Link to="/admin/settings" className="font-semibold underline">Settings</Link> once AFIT approves it.</> : 'The main administrator can turn it on once AFIT approves it.'}
         </Alert>
       )}
+      <OverdueIssues />
       {critical.length > 0 && (
         <div className="mb-5 space-y-2" role="alert">
           {critical.map((i) => (
@@ -191,6 +215,7 @@ export function IssueAdminDetailPage() {
               <dd>{!issue.private ? <span className="text-muted">Visible to the maintenance team only</span> : issue.private.anonymous ? 'Anonymous' :
                 [issue.private.contact_name, issue.private.contact_email, issue.private.contact_phone].filter(Boolean).join(', ')}</dd>
             </dl>
+            <DevicePanel type="issue" id={issue.id} refCode={issue.ref_code} />
           </Card>
 
           {issue.media.length > 0 && (

@@ -31,3 +31,7 @@ import_map = "./functions/deno.json"
 [functions.tags]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.issues]
+verify_jwt = false
+import_map = "./functions/deno.json"

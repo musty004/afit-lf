@@ -12,7 +12,7 @@ const tagManageUrl = (code: string, token: string) => `${siteUrl()}/tag/${code}#
 
 async function loadTag(code: string) {
   return must(await db().from('tags')
-    .select('id, code, label, note, owner_name, owner_email, manage_token_hash, is_active, scan_count, last_scanned_at, created_at')
+    .select('id, code, label, note, owner_name, owner_email, manage_token_hash, is_active, scan_count, last_scanned_at, created_at, category_id, recovered_count, recovered_at')
     .eq('code', code).maybeSingle());
 }
 
@@ -29,6 +29,7 @@ serve(async (req, body) => {
     if (error) throw error;
     must(await db().from('tags').insert({
       code, label: input.label, note: input.note ?? null, owner_name: input.owner_name, owner_email: input.owner_email,
+      category_id: input.category_id ?? null,
       manage_token_hash: await hashToken(token), device_hash: deviceHash, ip_hash: ipHash,
     }));
     const manage = tagManageUrl(code as string, token);
@@ -95,7 +96,10 @@ serve(async (req, body) => {
     return { deleted: true };
   }
   if (input.action === 'update') {
-    must(await db().from('tags').update({ label: input.label, note: input.note ?? null, is_active: input.is_active }).eq('id', tag.id));
+    must(await db().from('tags').update({ label: input.label, note: input.note ?? null, is_active: input.is_active, category_id: input.category_id ?? null }).eq('id', tag.id));
+  }
+  if (input.action === 'recovered') {
+    must(await db().from('tags').update({ recovered_count: (tag.recovered_count ?? 0) + 1, recovered_at: new Date().toISOString() }).eq('id', tag.id));
   }
   const fresh = (await loadTag(input.code))!;
   const scans = must(await db().from('tag_scans')
@@ -104,6 +108,7 @@ serve(async (req, body) => {
   return {
     code: fresh.code, label: fresh.label, note: fresh.note, is_active: fresh.is_active, owner_name: fresh.owner_name,
     scan_count: fresh.scan_count, last_scanned_at: fresh.last_scanned_at, created_at: fresh.created_at,
+    category_id: fresh.category_id, recovered_count: fresh.recovered_count, recovered_at: fresh.recovered_at,
     // deno-lint-ignore no-explicit-any
     scans: (scans as any[]).map((s) => ({
       created_at: s.created_at, place: [s.locations?.name, s.location_detail].filter(Boolean).join(', ') || null,

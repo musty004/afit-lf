@@ -30,9 +30,11 @@ Keep a private note of every key as you go. Never put a secret key in the code, 
 2. Paste the whole of `supabase/migrations/20261222000100_schema.sql` and click **Run**.
 3. New query again: paste `supabase/migrations/20261222000200_functions_security.sql` and **Run**.
 4. New query again: paste `supabase/migrations/20261223000100_matches_tags.sql` and **Run**. This adds instant matches, match alerts and QR tags.
-5. New query again: paste `supabase/seed.sql` and **Run**.
+5. New query again: paste `supabase/migrations/20261224000100_roles.sql` and **Run**. This adds the maintenance manager and analyst roles. It must run on its own, before the next one.
+6. New query again: paste `supabase/migrations/20261224000200_issues_command.sql` and **Run**. This adds Campus Issues (switched off), the command-centre numbers and the new settings.
+7. New query again: paste `supabase/seed.sql` and **Run**.
 
-Already set up before the matches and QR tags update? Run only step 4, then deploy the functions again (step 8).
+Already set up before? Run only the files you haven't run yet, in order, then deploy the functions again (step 8).
 
 **Option B, with the Supabase CLI**
 
@@ -44,7 +46,7 @@ npx supabase db push
 
 Then paste `supabase/seed.sql` into the SQL Editor and click **Run**.
 
-Check: **Table Editor** should show `lf_reports`, `categories` (13 rows), `locations` (15 rows) and the rest. **Storage** should show two buckets: `report-uploads` (private) and `public-photos` (public).
+Check: **Table Editor** should show `lf_reports`, `categories` (13 rows), `locations` (15 rows), `tags`, `issues` and the rest. **Storage** should show three buckets: `report-uploads` (private), `public-photos` (public) and `issue-uploads` (private).
 
 ## 4. Lock down sign-ups and set your address
 
@@ -104,7 +106,7 @@ npx supabase functions deploy
 
 `supabase/config.toml` already sets `verify_jwt = false` for each function. That is intended: public functions check Turnstile and rate limits themselves, and staff functions check the signed-in user themselves.
 
-Check: **Edge Functions** should list `submit-report`, `submit-claim`, `flag-report`, `manage-report`, `admin-action`, `admin-users`, `tags` and `cron-daily`.
+Check: **Edge Functions** should list `submit-report`, `submit-claim`, `flag-report`, `manage-report`, `admin-action`, `admin-users`, `tags`, `issues` and `cron-daily`.
 
 ## 9. Host the website
 
@@ -146,6 +148,9 @@ Open your site in a private browser window and:
 - [ ] Post a lost item with your email, then post and approve a matching found item. You get a "A found item may be yours" email.
 - [ ] Make a QR tag at `/tags`, scan the sticker with another phone and send a message. You get a "Someone found your…" email.
 - [ ] Print a poster from **Dashboard → Posters** and scan it. The found-item form opens with that place filled in.
+- [ ] Start a report, switch on airplane mode, tap "Save to send later", switch it off, and finish sending from the notice.
+- [ ] Invite one test account per role (moderator, maintenance manager, analyst) and check each sees only its own menu.
+- [ ] Leave **Settings → Campus Issues** off until AFIT formally approves it. When it is approved: set `emergency_contact`, give the maintenance team their accounts, then switch it on.
 
 ## Local development
 

@@ -11,8 +11,9 @@ export default defineConfig({
     // Offline support: the app itself is saved on the phone after the first visit, and the
     // items people have looked at stay readable without a connection.
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // The app asks before updating, so nobody loses a half-filled form. See src/lib/pwa.ts.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'theme-init.js', 'demo/*.svg'],
       // The app manifest lives in public/manifest.webmanifest, so uploading files over the top on GitHub is enough.
       manifest: false,

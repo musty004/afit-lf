@@ -35,22 +35,26 @@ await p.goto(B + '/item/LF-4821'); await p.waitForSelector('h1');
 await p.screenshot({ path: `${shots}/m-item.png`, fullPage: true });
 
 // Report found: submit empty first
-await p.goto(B + '/report/found'); await p.waitForSelector('h1');
-await p.click('button:has-text("Send for review")');
-await p.waitForSelector('text=Please fix the highlighted fields');
+await p.goto(B + '/report/found'); await p.waitForSelector('text=Step 1 of 5');
+await p.click('button[type=submit]:has-text("Next")');
+await p.waitForSelector('[aria-invalid="true"]');
 const invalid = await p.locator('[aria-invalid="true"]').count();
-ok(`empty form shows field errors (${invalid})`, invalid >= 4);
+ok(`empty step shows field errors (${invalid})`, invalid >= 3);
 await p.screenshot({ path: `${shots}/m-report-errors.png`, fullPage: true });
 
 await p.getByLabel('Item name').fill('Grey Oraimo power bank');
 await p.getByLabel('Category').selectOption({ label: 'Earphones or charger' });
 await p.getByLabel('Colour').fill('Grey');
 await p.getByLabel('Public description').fill('Grey power bank left on a desk in lecture theatre 2 after the morning class.');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 2 of 5');
 await p.getByLabel('Place on campus').selectOption({ label: 'Lecture theatres' });
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 3 of 5');
 await p.getByLabel('Hidden detail').fill('Has a small blue sticker underneath');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 4 of 5');
 await p.getByLabel('Your name').fill('Test Finder');
 await p.getByRole('textbox', { name: 'Email' }).fill('finder@example.com');
-await p.locator('input[type=checkbox]').check();
+await p.click('button[type=submit]:has-text("Review")'); await p.waitForSelector('text=Step 5 of 5');
+await p.getByLabel(/I agree to the/).check();
 await p.click('button:has-text("Send for review")');
 await p.waitForSelector('text=Your report is in');
 await p.screenshot({ path: `${shots}/m-report-success.png`, fullPage: true });

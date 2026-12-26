@@ -183,3 +183,12 @@ describe('QR tags', () => {
     expect(tagManageSchema.safeParse({ action: 'view', code: 'TG-K7M3QX', token: 'a'.repeat(43) }).success).toBe(true);
   });
 });
+
+describe('form selects', () => {
+  const bot = { turnstileToken: 'ok', deviceId: 'device-12345' };
+  it('treats an empty category on a QR tag as none', () => {
+    const r = tagCreateSchema.safeParse({ action: 'create', label: 'Calculator', category_id: '', owner_name: 'Aisha', owner_email: 'a@example.com', consent: true, ...bot });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.category_id ?? null).toBeNull();
+  });
+});

@@ -7,22 +7,27 @@ A mobile-first web app where students, staff and visitors at AFIT can report los
 ## What it does
 
 **For the public (no sign-in)**
-- Report a lost item or a found item, with up to 3 photos (compressed on the phone before upload)
-- Browse and search approved posts, with filters for lost or found, category, place, date and status
-- Claim a found item ("This is mine") or tell the owner of a lost item "I found this"
-- Report a suspicious post
-- Share any post to WhatsApp
-- Edit, close or renew their own post through a private link and reference code (for example `LF-4821`)
+- Report a lost or found item in five short steps (item, place and time, photos and private details, contact, review), with auto-saved drafts, quick-pick places, a duplicate check before sending, photo compression and an upload progress bar
+- See matching items while typing, on the confirmation page, on every item page, and by email later
+- Browse with Lost, Found, Being claimed and Returned tabs; filter by category, place, date and strong matches; sort by newest, recently updated, oldest or strongest match; card or compact list view; a filter drawer on phones
+- Item pages with a "where it stands" timeline, possible matches, related items, WhatsApp sharing, a status card picture and safety reminders
+- Claim a found item ("This is mine") or tell the owner of a lost item "I found this"; claims can be prepared offline
+- Free QR tags with a PNG sticker, a printable A4 PDF sheet, scan history, a category, "I got it back", and an on/off switch
+- Campus Issues (switched off until approved): report broken lights, plumbing, unsafe areas and more, anonymously if wanted, with photos or a short video, and follow each issue's public timeline
+- "On this phone": drafts, posts, QR tags and issue reports made on that phone, available offline
 
-**For the team (signed in)**
-- Overview of posts to review, claims, flagged posts, expiring posts and returns, with charts
-- Approve, reject, hide, restore, edit, close or delete posts
-- Compare each claim with the finder's hidden detail, then approve, reject or ask for more information
-- Record handovers, with a required ID check (ID numbers are never stored)
-- Manage categories, campus locations, team members, settings, and see the email and audit logs
-- Export posts as CSV (public fields only)
+**For the team (signed in)**, with four roles:
 
-Two roles: the **main administrator** (everything) and **moderators** (moderation, claims, handovers if allowed, stats).
+| Role | Can do |
+| --- | --- |
+| Main administrator | Everything, including settings, the team, categories, locations and the audit log |
+| Moderator | Posts, claims, possible matches, flags, expiring posts, handovers, QR tags and scans, posters, email log; can hide spam issues |
+| Maintenance manager | Campus Issues only: status, assignment, urgency, internal notes, resolution photos, duplicates. Never sees lost-and-found contact details |
+| Read-only analyst | Dashboard numbers and charts only. Never sees names or contact details |
+
+- A command-centre overview: what needs attention, Campus Issues performance (open, critical, time to first response, time to fix), recovery numbers (returns, approval rate, average days to return, QR scans and recoveries) and charts
+- Big switches in Settings: **Campus Issues** (off by default) and a **temporary maintenance page** for the public
+- Record handovers with a required ID check (ID numbers are never stored); export posts as CSV (public fields only)
 
 ## How fraud and spam are kept down without logins
 
@@ -36,6 +41,7 @@ Two roles: the **main administrator** (everything) and **moderators** (moderatio
 - Posts expire after 60 days unless renewed
 - Private links are 43 random characters; only a salted SHA-256 hash is stored
 - Every team action is written to the audit log
+- Each team role reads only what it needs, enforced by Row Level Security in the database, not just by hiding buttons
 
 ## What makes it different
 
@@ -43,6 +49,14 @@ Two roles: the **main administrator** (everything) and **moderators** (moderatio
 - **QR tags.** Students print a free sticker for their things at `/tags`. A finder who scans it lands on `/t/TG-XXXXXX`, says where they found it, and the owner is emailed. Neither sees the other's details unless the finder chooses to share a contact. Owners manage tags from a private link.
 - **Drop-point posters.** `/poster?location=ID` prints an A4 poster whose QR opens the found form with that place filled in.
 - **Moments to share.** A boarding-pass claim ticket after posting, a 1080 × 1920 WhatsApp status card for every post, and a "Returned" stamp on returned items. All are drawn in the browser, so they work offline.
+
+## Offline first
+
+- The app shell, How it works, the safety page and every page and photo already opened work without data. It installs like an app.
+- Reports, claims and campus issues are saved on the phone as people type (IndexedDB). Offline, the button says "Save to send later" and the form says: "You are offline. Your draft is saved on this device and will be ready to submit when you reconnect." Nothing is shown as sent until it is.
+- When the connection returns, a notice says the draft is ready, and one tap finishes sending. Sending is a deliberate tap rather than silent background sync, because every public submission must pass a fresh bot check.
+- When a new version is deployed, a "new version ready, Refresh" notice appears instead of reloading under someone's half-filled form.
+- Private team data and other people's details are never cached on phones.
 
 ## Look, offline use and images
 
@@ -56,8 +70,9 @@ Two roles: the **main administrator** (everything) and **moderators** (moderatio
 | --- | --- |
 | Website | React 19, Vite, TypeScript, Tailwind CSS 4, React Router, Lucide icons, Recharts |
 | Database | Supabase PostgreSQL with Row Level Security on every table |
-| Server logic | 7 Supabase Edge Functions (Deno) |
-| Storage | Supabase Storage: private uploads bucket, public bucket for approved photos |
+| Server logic | 9 Supabase Edge Functions (Deno) |
+| Storage | Supabase Storage: private report uploads, public approved photos, private Campus Issues uploads |
+| Offline | Service worker (Workbox via vite-plugin-pwa), IndexedDB drafts |
 | Staff sign-in | Supabase Auth (public sign-ups switched off) |
 | Bot protection | Cloudflare Turnstile |
 | Email | Resend |
@@ -72,7 +87,16 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. For the dashboard, go to `/admin` and sign in with any email and the password `demo`. Demo data is saved in your browser only.
+Open http://localhost:5173. For the dashboard, go to `/admin` and use the password `demo` with one of these emails to see each role:
+
+| Email | Role |
+| --- | --- |
+| `admin@example.com` | Main administrator |
+| `moderator@example.com` | Moderator |
+| `maintenance@example.com` | Maintenance manager |
+| `analyst@example.com` | Read-only analyst |
+
+To preview Campus Issues, sign in as the administrator and turn it on in Settings. Demo data is saved in your browser only. The home page's activity numbers are labelled as sample data in demo mode.
 
 ## Going live
 
@@ -88,6 +112,7 @@ Follow **[docs/SETUP.md](docs/SETUP.md)**, step by step. It takes about an hour.
 | Two long random strings (`HASH_SECRET`, `CRON_SECRET`) | Supabase function secrets |
 | Main administrator's email | Supabase Auth, then one SQL line |
 | Agreed campus locations and contact details | The dashboard (Locations and Settings) |
+| Campus security or emergency number (only if you turn on Campus Issues) | The dashboard (Settings, `emergency_contact`) |
 
 ## Project layout
 
@@ -118,8 +143,10 @@ npm run lint:functions   # type-check the Edge Functions (needs Deno)
 ```
 
 Browser tests run against the demo build: `npm run build && npx vite preview --port 4173`, then
-`node e2e/demo-flow.mjs` (posting, claims, moderation, handovers) and `node e2e/features.mjs`
-(matches, tickets, status cards, QR tags, posters). They need `playwright-core` and Chrome.
+`node e2e/demo-flow.mjs` (posting, claims, moderation, handovers), `node e2e/features.mjs`
+(matches, tickets, status cards, QR tags, posters) and `node e2e/upgrade.mjs` (step-by-step reports,
+offline drafts, browse, Campus Issues, roles, the maintenance page, and an accessibility scan with axe-core).
+They need `playwright-core`, `axe-core` and Chrome.
 
 ## More
 

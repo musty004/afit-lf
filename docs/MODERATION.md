@@ -22,6 +22,24 @@ For everyone on the team: the main administrator and moderators.
 - A finder's message goes only to the tag owner by email. You do not need to act on tag scans.
 - **Dashboard → Posters** prints an A4 "Found something? Scan here" poster for each place. Put them up only where the place allows notices.
 
+## Team roles
+
+- **Moderators** handle posts, claims, matches, flags, handovers, QR tags and posters. They can hide spam campus issues, but not change them.
+- **Maintenance managers** handle Campus Issues only. They never see lost-and-found contact details.
+- **Read-only analysts** see the numbers on the overview, nothing else.
+- Give each person the smallest role that fits, and switch off access as soon as someone leaves.
+
+## Campus Issues (once switched on)
+
+- Check new issues at least daily. Critical ones appear in red at the top of **Campus issues**.
+- Move each issue along: Under review, Assigned (pick the person), In progress, Waiting for parts, Resolved, Closed.
+- Write a short **public note** for big steps. Reporters who left an email are told when it is in progress, resolved, or a duplicate.
+- Use **internal notes** for anything private (costs, names of workers, contractor details). They are never public.
+- Add **resolution photos** when the repair is done.
+- If the same problem was already reported, use **Mark as duplicate** with the original reference.
+- Photos and videos from reporters are seen only by the team. Never share them publicly.
+- If a report describes immediate danger, contact campus security straight away. The hub is not an emergency service.
+
 ## Approving a post
 
 Approve when:

@@ -39,7 +39,7 @@ serve(async (req, body) => {
   }
 
   // update
-  if (input.user_id === staff.id && (input.role === 'moderator' || input.is_active === false)) {
+  if (input.user_id === staff.id && ((input.role && input.role !== 'admin') || input.is_active === false)) {
     throw new HttpError(409, 'You cannot remove your own administrator access');
   }
   const changes = Object.fromEntries(Object.entries({

@@ -23,9 +23,11 @@ ok('home shows a sticker', await imgReady(p, 'img[alt^="QR tag sticker"]'));
 await p.screenshot({ path: `${shots}/f-home.png`, fullPage: true });
 
 // Live matches while typing a lost report
-await p.goto(B + '/report/lost'); await p.waitForSelector('h1');
+await p.goto(B + '/report/lost'); await p.waitForSelector('text=Step 1 of 5');
 await p.getByLabel('Item name').fill('Tecno phone');
 await p.getByLabel('Category').selectOption({ label: 'Phone' });
+await p.getByLabel('Description').fill('Black Tecno phone with a clear case.');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 2 of 5');
 await p.getByLabel('Place on campus').selectOption({ label: 'Library' });
 const live = await p.waitForSelector('text=1 found item looks like yours', { timeout: 6000 }).then(() => true).catch(() => false);
 ok('live match appears while typing', live);
@@ -33,15 +35,20 @@ ok('live match is the found phone', await p.locator('a[href="/item/LF-4821"]').c
 await p.screenshot({ path: `${shots}/f-live-match.png`, fullPage: true });
 
 // Submit a lost wallet with alerts on
-await p.goto(B + '/report/lost'); await p.waitForSelector('h1');
+await p.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase('lfhub-local'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+await p.goto(B + '/report/lost'); await p.waitForSelector('text=Step 1 of 5');
 await p.getByLabel('Item name').fill('Brown leather wallet');
 await p.getByLabel('Category').selectOption({ label: 'Wallet or purse' });
 await p.getByLabel('Colour').fill('Brown');
 await p.getByLabel('Description').fill('Brown leather wallet with my student ID and some cash, lost near the mosque.');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 2 of 5');
 await p.getByLabel('Place on campus').selectOption({ label: 'Mosque' });
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 3 of 5');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 4 of 5');
 await p.getByLabel('Your name').fill('Wallet Owner');
 await p.getByRole('textbox', { name: 'Email' }).fill('walletowner@example.com');
 ok('match alerts ticked by default', await p.getByLabel(/Email me if a matching found item is posted/).isChecked());
+await p.click('button[type=submit]:has-text("Review")'); await p.waitForSelector('text=Step 5 of 5');
 await p.getByLabel(/I agree to the/).check();
 await p.click('button:has-text("Send for review")');
 await p.waitForSelector('text=Your report is in');
@@ -106,20 +113,25 @@ await p.goto(`${B}/tag/${code}#t=${'x'.repeat(43)}`); ok('wrong tag link rejecte
 await p.goto(B + '/poster?location=1'); await p.waitForSelector('text=You’re at: Library', { timeout: 5000 }).catch(() => {});
 ok('poster shows place and QR', await p.getByText('You’re at: Library').count() > 0 && await p.locator('svg[aria-label="QR code"]').count() > 0);
 await p.screenshot({ path: `${shots}/f-poster.png`, fullPage: true });
-await p.goto(B + '/report/found?location=1'); await p.waitForSelector('h1');
+await p.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase('lfhub-local'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+await p.goto(B + '/report/found?location=1'); await p.waitForSelector('text=Step 1 of 5');
+await p.getByLabel('Item name').fill('Blue umbrella'); await p.getByLabel('Category').selectOption({ label: 'Other' });
+await p.getByLabel('Public description').fill('Blue umbrella left by the entrance.');
+await p.click('button[type=submit]:has-text("Next")'); await p.waitForSelector('text=Step 2 of 5');
 ok('poster link pre-fills the place', await p.getByLabel('Place on campus').inputValue() === '1');
 
 // Guide
 await p.goto(B + '/how-it-works'); await p.waitForSelector('h1');
-ok('guide covers every feature', (await p.locator('section[id] h2').count()) >= 12);
+ok('guide covers every feature', (await p.locator('section[id] > h3').count()) >= 14);
 await p.screenshot({ path: `${shots}/f-guide.png`, fullPage: true });
 
 // Dashboard: approve the lost wallet, then the found wallet, and an alert is logged
 const a = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+const KEY = 'lfhub-demo-v4';
 a.on('pageerror', (e) => errors.push(`${a.url()} :: ${e.message}`));
-await a.goto(B + '/'); await a.evaluate((s) => localStorage.setItem('lfhub-demo-v3', s), await p.evaluate(() => localStorage.getItem('lfhub-demo-v3')));
+await a.goto(B + '/'); await a.evaluate(([k, s]) => localStorage.setItem(k, s), [KEY, await p.evaluate((k) => localStorage.getItem(k), KEY)]);
 await a.goto(B + '/admin/login'); await a.getByLabel(/email/i).fill('admin@example.com'); await a.getByLabel(/password/i).fill('demo');
-await a.getByRole('button', { name: /sign in/i }).click(); await a.waitForSelector('text=Welcome');
+await a.getByRole('button', { name: /sign in/i }).click(); await a.waitForSelector('nav[aria-label="Dashboard"]');
 async function approve(ref) {
   await a.goto(B + '/admin/reports?status=pending'); await a.waitForSelector(`text=${ref}`);
   await a.click(`a:has-text("${ref}")`); await a.waitForSelector('button:has-text("Approve")');

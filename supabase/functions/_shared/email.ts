@@ -76,6 +76,11 @@ export async function emailStaff(mail: Omit<Email, 'to'>): Promise<void> {
   }
 }
 
+/** A full link to any page of the site. */
+export function siteLink(path: string): string {
+  return `${siteUrl()}${path}`;
+}
+
 export function dashboardUrl(path = ''): string {
   return `${siteUrl()}/admin${path}`;
 }

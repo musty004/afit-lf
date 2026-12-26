@@ -32,6 +32,10 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date').refine(
   return day <= tomorrow && day >= yearAgo;
 }, 'Choose a date within the last year, not in the future');
 
+
+/** An optional id from a form select: empty means none. */
+const optionalId = z.preprocess((v) => (v === '' || v === 0 ? null : v), z.coerce.number().int().positive().nullable().optional());
+
 export const photoMetaSchema = z.object({
   type: z.enum(ALLOWED_IMAGE_TYPES, { errorMap: () => ({ message: 'Photos must be JPEG, PNG or WebP' }) }),
   size: z.number().int().positive().max(MAX_IMAGE_BYTES, 'Each photo must be 5 MB or smaller'),
@@ -73,7 +77,7 @@ export const reportFieldsSchema = z.object({
   description: text(20, 1000, 'Description'),
   colour: optionalText(40, 'Colour'),
   brand: optionalText(60, 'Brand or model'),
-  location_id: z.coerce.number().int().positive().optional().nullable(),
+  location_id: optionalId,
   location_detail: optionalText(120, 'Location detail'),
   occurred_on: isoDate,
   occurred_time: z.enum(OCCURRED_TIMES).default('unknown'),
@@ -166,19 +170,21 @@ export const adminActionSchema = z.discriminatedUnion('action', [
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
+export const STAFF_ROLES = ['admin', 'moderator', 'maintenance', 'analyst'] as const;
+
 export const adminUserSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }),
   z.object({
     action: z.literal('invite'),
     email: z.string().trim().toLowerCase().email(),
     full_name: text(2, 80, 'Name'),
-    role: z.enum(['admin', 'moderator']),
+    role: z.enum(STAFF_ROLES),
     can_record_handover: z.boolean().default(true),
   }),
   z.object({
     action: z.literal('update'),
     user_id: uuid,
-    role: z.enum(['admin', 'moderator']).optional(),
+    role: z.enum(STAFF_ROLES).optional(),
     is_active: z.boolean().optional(),
     can_record_handover: z.boolean().optional(),
     notify_new_reports: z.boolean().optional(),
@@ -208,6 +214,7 @@ function checkTagText(d: { label?: string; note?: string }, ctx: z.RefinementCtx
 export const tagCreateSchema = z.object({
   action: z.literal('create'),
   ...tagFields,
+  category_id: optionalId,
   owner_name: text(2, 80, 'Your name'),
   owner_email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
   consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
@@ -217,7 +224,7 @@ export type TagCreateInput = z.infer<typeof tagCreateSchema>;
 export const tagScanSchema = z.object({
   action: z.literal('scan'),
   code: z.string().trim().toUpperCase().regex(TAG_CODE, 'This tag code is not valid'),
-  location_id: z.coerce.number().int().positive().optional().nullable(),
+  location_id: optionalId,
   location_detail: optionalText(120, 'Where you found it'),
   message: text(5, 500, 'Message'),
   finder_name: optionalText(80, 'Your name'),
@@ -233,11 +240,70 @@ export const tagManageSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN) }),
   z.object({
     action: z.literal('update'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN),
-    ...tagFields, is_active: z.boolean(),
+    ...tagFields, is_active: z.boolean(), category_id: optionalId,
   }),
+  z.object({ action: z.literal('recovered'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN) }),
   z.object({ action: z.literal('delete'), code: z.string().regex(TAG_CODE), token: z.string().regex(MANAGE_TOKEN) }),
 ]).superRefine((d, ctx) => { if (d.action === 'update') checkTagText(d, ctx); });
 export type TagManageInput = z.infer<typeof tagManageSchema>;
+
+// ---------------------------------------------------------------------------
+// Campus Issues
+// ---------------------------------------------------------------------------
+export const ISSUE_CATEGORIES = ['lighting', 'electrical', 'plumbing', 'roads', 'drainage', 'furniture', 'windows_doors',
+  'sanitation', 'internet', 'equipment', 'unsafe_area', 'other'] as const;
+export const ISSUE_URGENCIES = ['low', 'normal', 'high', 'critical'] as const;
+export const ISSUE_STATUSES = ['submitted', 'under_review', 'assigned', 'in_progress', 'waiting_parts', 'resolved', 'closed', 'duplicate'] as const;
+export const ISSUE_REF = /^IS-\d{4}$/;
+export const ISSUE_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'] as const;
+export const MAX_ISSUE_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_ISSUE_VIDEO_BYTES = 20 * 1024 * 1024;
+
+export const issueMediaSchema = z.object({
+  type: z.enum(ISSUE_MEDIA_TYPES),
+  size: z.number().int().positive(),
+}).superRefine((m, ctx) => {
+  const video = m.type.startsWith('video/');
+  if (m.size > (video ? MAX_ISSUE_VIDEO_BYTES : MAX_ISSUE_PHOTO_BYTES)) {
+    ctx.addIssue({ code: 'custom', message: video ? 'Videos must be 20 MB or smaller' : 'Photos must be 5 MB or smaller' });
+  }
+});
+
+export const issueSubmitSchema = z.object({
+  action: z.literal('submit'),
+  title: text(4, 100, 'Issue title'),
+  category: z.enum(ISSUE_CATEGORIES, { errorMap: () => ({ message: 'Choose what kind of issue it is' }) }),
+  location_id: optionalId,
+  location_detail: optionalText(120, 'Exact spot'),
+  description: text(10, 1500, 'Description'),
+  urgency: z.enum(ISSUE_URGENCIES).default('normal'),
+  anonymous: z.boolean().default(true),
+  contact_name: optionalText(80, 'Name'),
+  contact_email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120).optional().or(z.literal('').transform(() => undefined)),
+  contact_phone: optionalText(20, 'Phone'),
+  media: z.array(issueMediaSchema).max(4, 'Add up to 3 photos and 1 video').default([]),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Please agree to the privacy notice' }) }),
+}).merge(botFields).superRefine((d, ctx) => {
+  if (!d.location_id && !d.location_detail) ctx.addIssue({ code: 'custom', path: ['location_id'], message: 'Say where the issue is' });
+  if (d.media.filter((m) => m.type.startsWith('video/')).length > 1) ctx.addIssue({ code: 'custom', path: ['media'], message: 'Add only one video' });
+  if (d.media.filter((m) => m.type.startsWith('image/')).length > 3) ctx.addIssue({ code: 'custom', path: ['media'], message: 'Add up to 3 photos' });
+  if (!d.anonymous && !d.contact_email && !d.contact_phone) {
+    ctx.addIssue({ code: 'custom', path: ['contact_email'], message: 'Give an email or phone, or report anonymously' });
+  }
+});
+export type IssueSubmitInput = z.infer<typeof issueSubmitSchema>;
+
+export const issueAdminSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('set_status'), issueId: uuid, status: z.enum(ISSUE_STATUSES), note: optionalText(1000, 'Public note') }),
+  z.object({ action: z.literal('assign'), issueId: uuid, userId: uuid.nullable() }),
+  z.object({ action: z.literal('note'), issueId: uuid, note: text(2, 1000, 'Note') }),
+  z.object({ action: z.literal('set_urgency'), issueId: uuid, urgency: z.enum(ISSUE_URGENCIES) }),
+  z.object({ action: z.literal('mark_duplicate'), issueId: uuid, duplicateOf: z.string().trim().toUpperCase().regex(ISSUE_REF, 'Use a reference like IS-1234') }),
+  z.object({ action: z.literal('hide'), issueId: uuid, hidden: z.boolean() }),
+  z.object({ action: z.literal('evidence'), issueId: uuid, media: z.array(issueMediaSchema).min(1).max(4) }),
+  z.object({ action: z.literal('media_url'), issueId: uuid }),
+]);
+export type IssueAdminAction = z.infer<typeof issueAdminSchema>;
 
 export { CLAIM_REF };
 

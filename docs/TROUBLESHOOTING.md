@@ -22,3 +22,8 @@
 | Scanning a QR tag says it does not exist | The owner deleted the tag, or the sticker was printed from a different site address | Tags are tied to the address the sticker was printed from. Reprint stickers after moving to a new domain. |
 | The "Share" button doesn't appear on the ticket or status card | The browser can't share files (most computers, some older phones) | Use **Save image**, then share the picture from the gallery. |
 | Posters or stickers print too small or too large | The print settings scale the page | Print at 100% / "Actual size", not "Fit to page". |
+| "A new version of the hub is ready" keeps showing | A new deploy is waiting for the phone to refresh | Tap **Refresh**. It only waits so nobody loses a half-filled form. |
+| A draft disappeared | Browser data was cleared, or it was a private window | Drafts live only on that phone. Private windows don't keep them. |
+| "Campus issue reporting is not switched on yet" | Campus Issues is off | Expected until AFIT approves it. The main administrator turns it on in **Settings**. |
+| A team member sees "Your role does not include this" | Their role doesn't cover that page | Change their role in **Team**, for example to Maintenance manager for Campus Issues. |
+| The public sees "We’ll be back shortly" | The temporary maintenance page is on | Turn it off in **Settings → Big switches**. |
